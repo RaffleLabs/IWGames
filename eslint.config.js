@@ -18,7 +18,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**', '*.config.*', '**/*.config.*'],
-    languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
+    files: ['scripts/**', 'e2e/**', '*.config.*', '**/*.config.*'],
+    rules: { 'no-undef': 'off' },
   },
 );

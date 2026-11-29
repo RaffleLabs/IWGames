@@ -13,7 +13,10 @@ const page = await browser.newPage({
 });
 page.on(
   'console',
-  (m) => (m.type() === 'error' || m.type() === 'warning') && console.log('[console]', m.type(), m.text()),
+  (m) =>
+    (m.type() === 'error' || m.type() === 'warning') &&
+    !m.text().includes('GL Driver') &&
+    console.log('[console]', m.type(), m.text()),
 );
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`http://localhost:${process.env.PORT || 5173}/?bare=1&${query}`);

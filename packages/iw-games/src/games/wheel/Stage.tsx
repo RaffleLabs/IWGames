@@ -1,0 +1,203 @@
+import { useEffect, useRef } from 'react';
+import type { CSSProperties } from 'react';
+import type { StageProps } from '../../kit/game';
+import { tierSymbolMap } from '../../kit/game';
+import { useSteps } from '../../kit/steps';
+import { symbolArt } from '../../art/symbols';
+import { segmentAt } from './plan';
+import type { WheelPlan } from './plan';
+
+const css = /* css */ `
+.iw-wheel{position:absolute;inset:0;display:grid;place-items:center}
+.iw-wheel svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 18px 24px rgba(0,0,0,.45))}
+.iw-wheel-disc{transform-origin:110px 110px;transform:rotate(var(--angle,0deg));transition:transform var(--spin,0ms) cubic-bezier(.14,.62,.12,1)}
+.iw-wheel-disc[data-idle="1"]{animation:iw-wheel-idle 2.4s ease-in-out infinite}
+@keyframes iw-wheel-idle{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+.iw-wheel-label{font:800 8.5px ui-rounded,system-ui,sans-serif;letter-spacing:.02em}
+.iw-wheel-bulb{animation:iw-wheel-bulb 1s steps(1) infinite}
+.iw-wheel-bulb:nth-of-type(even){animation-delay:.5s}
+@keyframes iw-wheel-bulb{0%{opacity:1}50%{opacity:.35}}
+.iw-wheel-pointer{transform-origin:110px 12px}
+.iw-wheel[data-spinning="1"] .iw-wheel-pointer{animation:iw-wheel-flick .16s linear infinite}
+@keyframes iw-wheel-flick{0%,100%{transform:rotate(0)}50%{transform:rotate(-9deg)}}
+.iw-wheel-hit{animation:iw-wheel-hit .7s ease-in-out infinite}
+@keyframes iw-wheel-hit{0%,100%{opacity:.25}50%{opacity:1}}
+.iw-wheel-go{position:absolute;left:50%;top:50%;width:26%;aspect-ratio:1;min-width:64px;transform:translate(-50%,-50%);border-radius:50%;padding:0;font-size:clamp(14px,5cqmin,22px);letter-spacing:.06em}
+.iw-wheel-go:active{transform:translate(-50%,-50%) scale(.94)}
+.iw-wheel-go:disabled{opacity:1}
+.iw-wheel-go[data-idle="1"]{animation:iw-wheel-pulse 1.2s ease-in-out infinite}
+@keyframes iw-wheel-pulse{0%,100%{box-shadow:0 4px 0 var(--iw-highlight-deep),0 0 0 0 var(--iw-glow)}50%{box-shadow:0 4px 0 var(--iw-highlight-deep),0 0 0 10px transparent}}
+`;
+
+const C = 110;
+const R = 100;
+const pt = (deg: number, r: number) => {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return `${(C + r * Math.cos(a)).toFixed(2)},${(C + r * Math.sin(a)).toFixed(2)}`;
+};
+
+export function WheelStage({
+  plan,
+  tiers,
+  config,
+  skin,
+  interactive,
+  pace,
+  sfx,
+  onStart,
+  onDone,
+}: StageProps<WheelPlan>) {
+  const steps = useSteps({
+    total: 1,
+    interactive,
+    pace,
+    autoGap: () => 700,
+    settle: plan.settle,
+    onStart,
+    onDone,
+  });
+  const n = plan.segments.length;
+  const seg = 360 / n;
+  const spun = steps.step >= 1;
+  const spinMs = pace === 'normal' ? plan.duration : pace === 'quick' ? 150 : 0;
+  const symbols = tierSymbolMap(tiers, skin, config);
+  const landed = segmentAt(plan.finalAngle, n);
+  const top = tiers[0]!.id;
+
+  // Ticks that slow down with the wheel. Cosmetic only.
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => {
+    if (!spun || pace !== 'normal') return;
+    sfx('spin');
+    let t = 0;
+    let gap = 55;
+    while (t < plan.duration - 250) {
+      timers.current.push(setTimeout(() => sfx('tick'), t));
+      t += gap;
+      gap *= 1.09;
+    }
+    const all = timers.current;
+    return () => all.forEach(clearTimeout);
+  }, [spun, pace, plan.duration, sfx]);
+
+  const spinning = spun && !steps.done && pace === 'normal';
+  return (
+    <div className="iw-wheel" data-spinning={spinning ? 1 : 0} data-iw-wheel>
+      <style href="iw-wheel" precedence="iw">
+        {css}
+      </style>
+      <svg viewBox="0 0 220 220" aria-hidden="true">
+        <circle cx={C} cy={C} r={R + 9} fill={skin.look.rim} />
+        <circle cx={C} cy={C} r={R + 9} fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="1.5" />
+        <g
+          className="iw-wheel-disc"
+          data-idle={!spun && pace === 'normal' ? 1 : 0}
+          style={
+            {
+              ['--angle' as string]: spun ? `${plan.finalAngle}deg` : '0deg',
+              ['--spin' as string]: `${spinMs}ms`,
+            } as CSSProperties
+          }
+        >
+          {plan.segments.map((s, i) => {
+            const isTier = 'tier' in s;
+            const isTop = isTier && s.tier === top;
+            const fill = isTop ? 'var(--iw-gold)' : isTier ? skin.look.prize : skin.look.miss;
+            const ink = isTop ? 'var(--iw-on-gold)' : isTier ? skin.look.prizeInk : skin.look.missInk;
+            const tier = isTier ? tiers.find((t) => t.id === s.tier) : undefined;
+            const label = tier ? (tier.valueLabel ?? tier.name).slice(0, 10) : 'No win';
+            const mid = (i + 0.5) * seg;
+            const image = tier ? config.tierSymbols[tier.id]?.imageUrl : undefined;
+            return (
+              <g key={i}>
+                <path
+                  d={`M${C},${C} L${pt(i * seg, R)} A${R},${R} 0 0 1 ${pt((i + 1) * seg, R)} Z`}
+                  fill={fill}
+                  stroke="rgba(0,0,0,.28)"
+                  strokeWidth="1"
+                />
+                {steps.done && i === landed && (
+                  <path
+                    className="iw-wheel-hit"
+                    d={`M${C},${C} L${pt(i * seg, R)} A${R},${R} 0 0 1 ${pt((i + 1) * seg, R)} Z`}
+                    fill="none"
+                    stroke="var(--iw-text)"
+                    strokeWidth="4"
+                    strokeLinejoin="round"
+                  />
+                )}
+                <g transform={`rotate(${mid} ${C} ${C})`}>
+                  {tier &&
+                    (image ? (
+                      <image
+                        href={image}
+                        x={C - 10}
+                        y={C - R + 6}
+                        width="20"
+                        height="20"
+                        preserveAspectRatio="xMidYMid slice"
+                      />
+                    ) : (
+                      <svg
+                        x={C - 10}
+                        y={C - R + 6}
+                        width="20"
+                        height="20"
+                        viewBox="0 0 100 100"
+                        dangerouslySetInnerHTML={{ __html: symbolArt(symbols.get(tier.id)!).svg }}
+                      />
+                    ))}
+                  <text
+                    className="iw-wheel-label"
+                    fontSize={label.length > 8 ? 6.6 : 8.5}
+                    x={C}
+                    y={C}
+                    fill={ink}
+                    textAnchor="end"
+                    dominantBaseline="central"
+                    transform={`rotate(-90 ${C} ${C}) translate(${tier ? R - 27 : R - 12} 0)`}
+                    opacity={tier ? 1 : 0.85}
+                  >
+                    {label}
+                  </text>
+                </g>
+              </g>
+            );
+          })}
+        </g>
+        {skin.look.bulbs === '1' &&
+          Array.from({ length: 16 }, (_, i) => (
+            <circle
+              key={i}
+              className="iw-wheel-bulb"
+              cx={pt(i * 22.5, R + 4.5).split(',')[0]}
+              cy={pt(i * 22.5, R + 4.5).split(',')[1]}
+              r="2.6"
+              fill="var(--iw-glow)"
+            />
+          ))}
+        <g className="iw-wheel-pointer">
+          <path
+            d={`M${C - 11},2 L${C + 11},2 L${C},30 Z`}
+            fill="var(--iw-text)"
+            stroke="var(--iw-base)"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+          <circle cx={C} cy="9" r="3.5" fill="var(--iw-highlight)" />
+        </g>
+      </svg>
+      <button
+        type="button"
+        className="iw-btn iw-wheel-go"
+        data-idle={!spun ? 1 : 0}
+        disabled={!interactive || spun}
+        onClick={() => steps.advance() && sfx('tap')}
+        data-iw-action="spin"
+        aria-label="Spin the wheel"
+      >
+        SPIN
+      </button>
+    </div>
+  );
+}

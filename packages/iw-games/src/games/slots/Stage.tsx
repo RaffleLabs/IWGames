@@ -1,0 +1,170 @@
+import { useEffect, useRef } from 'react';
+import type { StageProps } from '../../kit/game';
+import { cellSymbol } from '../../kit/game';
+import { clamp01, easeOutBack, pixiCss, symbolFactory, usePixiScene } from '../../kit/pixi';
+import type { Scene } from '../../kit/pixi';
+import { useSteps } from '../../kit/steps';
+import { symbolArt } from '../../art/symbols';
+import { PAYLINE, readSlots } from './plan';
+import type { SlotsPlan } from './plan';
+
+const W = 600;
+const H = 440;
+const TOP = 40;
+const CELL = 120;
+
+type SlotsScene = Scene & { spinAt: number | null; instant: boolean; done: boolean };
+
+export function SlotsStage({
+  plan,
+  tiers,
+  config,
+  skin,
+  theme,
+  interactive,
+  pace,
+  sfx,
+  onStart,
+  onDone,
+}: StageProps<SlotsPlan>) {
+  const steps = useSteps({
+    total: 1,
+    interactive,
+    pace,
+    autoGap: () => 700,
+    settle: plan.settle,
+    onStart,
+    onDone,
+  });
+  const host = useRef<HTMLDivElement>(null);
+  const spinAt = useRef<number | null>(null);
+  const sfxRef = useRef(sfx);
+  sfxRef.current = sfx;
+
+  const { scene, status } = usePixiScene<SlotsScene>(
+    host,
+    W,
+    H,
+    (PIXI, app) => {
+      const sym = symbolFactory(PIXI);
+      const p = theme.pixi;
+      const trim = p[(skin.look.trim as 'gold' | 'glow' | 'highlight') ?? 'gold'];
+      const n = plan.reels;
+      const reelW = (W - 80) / n;
+      const frame = new PIXI.Graphics()
+        .roundRect(8, 8, W - 16, H - 16, 36)
+        .fill(p.highlightDeep)
+        .roundRect(14, 12, W - 28, H - 28, 32)
+        .fill(p.highlight)
+        .roundRect(30, TOP - 10, W - 60, CELL * 3 + 20, 22)
+        .fill(trim)
+        .roundRect(40, TOP, W - 80, CELL * 3, 14)
+        .fill(skin.look.reel!);
+      app.stage.addChild(frame);
+      const reels = plan.window.map((window, i) => {
+        const cells = [...window, ...plan.strips[i]!, ...plan.start[i]!];
+        const box = new PIXI.Container();
+        box.x = 40 + i * reelW;
+        const mask = new PIXI.Graphics().rect(40 + i * reelW, TOP, reelW, CELL * 3).fill(0xffffff);
+        box.mask = mask;
+        const icons = cells.map((cell, k) => {
+          const g = sym(cellSymbol(cell, tiers, skin, config), Math.min(reelW, CELL) * 0.74);
+          g.position.set(reelW / 2, k * CELL + CELL / 2);
+          box.addChild(g);
+          return g;
+        });
+        app.stage.addChild(mask, box);
+        if (i > 0)
+          app.stage.addChild(
+            new PIXI.Graphics().rect(40 + i * reelW - 2, TOP, 4, CELL * 3).fill(skin.look.divider!),
+          );
+        return {
+          box,
+          icons,
+          travel: (plan.strips[i]!.length + 3) * CELL,
+          stopped: false,
+          base: icons[PAYLINE]!.scale.x,
+        };
+      });
+      // Payline markers and the win bar.
+      const y = TOP + CELL * 1.5;
+      const marks = new PIXI.Graphics()
+        .poly([22, y - 16, 44, y, 22, y + 16])
+        .fill(p.text)
+        .poly([W - 22, y - 16, W - 44, y, W - 22, y + 16])
+        .fill(p.text);
+      const bar = new PIXI.Graphics()
+        .roundRect(40, y - CELL / 2 + 4, W - 80, CELL - 8, 12)
+        .stroke({ width: 8, color: p.gold });
+      bar.alpha = 0;
+      app.stage.addChild(marks, bar);
+      const isWin = readSlots(plan).kind === 'win';
+      const s: SlotsScene = {
+        spinAt: null,
+        instant: false,
+        done: false,
+        frame(now) {
+          reels.forEach((reel, i) => {
+            const t = s.spinAt === null ? 0 : s.instant ? 1 : clamp01((now - s.spinAt) / plan.stops[i]!);
+            const eased = t >= 1 ? 1 : easeOutBack(t);
+            reel.box.y = TOP - (1 - eased) * reel.travel;
+            for (let k = 0; k < reel.icons.length; k++) {
+              const yy = reel.box.y + k * CELL;
+              reel.icons[k]!.visible = yy > TOP - CELL * 1.5 && yy < TOP + CELL * 3.5;
+            }
+            if (t >= 1 && !reel.stopped && s.spinAt !== null) {
+              reel.stopped = true;
+              if (!s.instant) sfxRef.current('pop');
+            }
+            const pulse = s.done && isWin && !s.instant ? 1 + 0.08 * Math.sin(now / 110 + i) : 1;
+            reel.icons[PAYLINE]!.scale.set(reel.base * pulse);
+          });
+          bar.alpha = s.done && isWin ? 0.65 + 0.35 * Math.sin(now / 160) : 0;
+        },
+      };
+      return s;
+    },
+    [plan, skin, theme],
+  );
+
+  // Hand the scene the wall-clock moment the spin began. If Pixi arrives late it catches up.
+  useEffect(() => {
+    if (steps.step >= 1 && spinAt.current === null) {
+      spinAt.current = performance.now();
+      if (pace === 'normal') sfx('spin');
+    }
+    const s = scene.current;
+    if (!s) return;
+    s.spinAt = spinAt.current;
+    s.instant = pace !== 'normal';
+    s.done = steps.done;
+  }, [steps.step, steps.done, pace, status, scene, sfx]);
+
+  const line = plan.window
+    .map((reel) => symbolArt(cellSymbol(reel[PAYLINE]!, tiers, skin, config)).label)
+    .join(', ');
+  return (
+    <div className="iw-pixi" data-iw-slots data-pixi={status}>
+      <style href="iw-pixi" precedence="iw">
+        {pixiCss}
+      </style>
+      <div ref={host} className="iw-pixi-canvas" style={{ aspectRatio: `${W} / ${H}` }}>
+        {status === 'failed' && (
+          <div className="iw-pixi-fallback">{steps.done ? `The reels show: ${line}` : 'Reels ready'}</div>
+        )}
+      </div>
+      <div className="iw-pixi-actions">
+        <button
+          type="button"
+          className="iw-btn"
+          disabled={!interactive || steps.step >= 1}
+          onClick={() => steps.advance() && sfx('tap')}
+          data-iw-action="spin"
+        >
+          SPIN
+        </button>
+      </div>
+      {steps.done && <span className="iw-sr">The reels show: {line}</span>}
+    </div>
+  );
+}

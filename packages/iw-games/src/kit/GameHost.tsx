@@ -314,6 +314,12 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
       ? `All tickets revealed. ${total.count === 0 ? 'No wins.' : `You won ${total.label}.`}`
       : '';
   const Stage = def.Stage;
+  const revealAllVisible =
+    config.revealAll &&
+    mode === 'play' &&
+    !s.all &&
+    load.status === 'ready' &&
+    s.reveals.length < results.length;
 
   return (
     <div
@@ -405,38 +411,39 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
             palette={theme.palette}
           />
         )}
-        {shown && (
-          <div className="iw-result" data-win={shown.displayed.kind === 'win' ? 1 : 0} data-iw-result>
-            <span className="iw-badge">
-              {shownTier?.imageUrl ? (
-                <img src={shownTier.imageUrl} alt="" />
-              ) : (
-                <Icon name={shownTier ? 'trophy' : 'miss'} />
-              )}
-            </span>
-            <span className="iw-result-text">
-              <strong>{shownTier ? config.winHeading : config.loseHeading}</strong>
-              <span>{shownTier ? prizeText(shown.displayed, tiers) : config.loseBody}</span>
-            </span>
-            <button ref={nextRef} type="button" className="iw-btn" onClick={next} data-iw-next>
-              {s.index + 1 >= results.length ? (results.length > 1 ? 'Summary' : 'Done') : 'Next'}
-            </button>
-          </div>
-        )}
       </div>
 
       <div className="iw-foot">
         <span className="iw-hint">{s.phase === 'play' && mode === 'play' && !s.all ? def.hint : ' '}</span>
-        {config.revealAll &&
-          mode === 'play' &&
-          (s.phase === 'play' || s.phase === 'result') &&
-          !s.all &&
-          load.status === 'ready' && (
+        {revealAllVisible && s.phase === 'play' && (
+          <button type="button" className="iw-btn" data-kind="ghost" onClick={revealAll} data-iw-reveal-all>
+            Reveal all
+          </button>
+        )}
+      </div>
+      {shown && (
+        <div className="iw-result" data-win={shown.displayed.kind === 'win' ? 1 : 0} data-iw-result>
+          <span className="iw-badge">
+            {shownTier?.imageUrl ? (
+              <img src={shownTier.imageUrl} alt="" />
+            ) : (
+              <Icon name={shownTier ? 'trophy' : 'miss'} />
+            )}
+          </span>
+          <span className="iw-result-text">
+            <strong>{shownTier ? config.winHeading : config.loseHeading}</strong>
+            <span>{shownTier ? prizeText(shown.displayed, tiers) : config.loseBody}</span>
+          </span>
+          {revealAllVisible && (
             <button type="button" className="iw-btn" data-kind="ghost" onClick={revealAll} data-iw-reveal-all>
               Reveal all
             </button>
           )}
-      </div>
+          <button ref={nextRef} type="button" className="iw-btn" onClick={next} data-iw-next>
+            {s.index + 1 >= results.length ? (results.length > 1 ? 'Summary' : 'Done') : 'Next'}
+          </button>
+        </div>
+      )}
 
       {load.status === 'ready' && s.phase === 'title' && (
         <button

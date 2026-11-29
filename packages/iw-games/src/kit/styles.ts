@@ -1,7 +1,7 @@
 /** The kit stylesheet. Rendered by GameHost through React's <style precedence>, so it is
  *  de-duplicated, works with server rendering and needs no CSS pipeline in the host app. */
 export const kitCss = /* css */ `
-.iw-root{--iw-ar:1;position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:100%;height:100%;min-height:min(440px,100dvh);box-sizing:border-box;overflow:hidden;isolation:isolate;border-radius:20px;color:var(--iw-text);background:radial-gradient(120% 90% at 50% 0%,var(--iw-surface2) 0%,var(--iw-base) 62%);font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;font-size:16px;line-height:1.3;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.iw-root{--iw-ar:1;container:iwroot/inline-size;position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:100%;height:100%;min-height:min(440px,100dvh);box-sizing:border-box;overflow:hidden;isolation:isolate;border-radius:20px;color:var(--iw-text);background:radial-gradient(120% 90% at 50% 0%,var(--iw-surface2) 0%,var(--iw-base) 62%);font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;font-size:16px;line-height:1.3;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
 .iw-root *,.iw-root *::before,.iw-root *::after{box-sizing:border-box}
 .iw-root::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(60% 40% at 50% 46%,color-mix(in oklab,var(--iw-highlight) 26%,transparent),transparent 70%)}
 .iw-bar{display:flex;align-items:center;gap:8px;min-height:44px}
@@ -14,7 +14,7 @@ export const kitCss = /* css */ `
 .iw-icon-btn svg{width:22px;height:22px}
 .iw-stagewrap{position:relative;container-type:size;display:grid;place-items:center;min-height:0;min-width:0;margin:6px 0}
 .iw-fit{position:relative;width:min(100cqw,calc(100cqh * var(--iw-ar)));aspect-ratio:var(--iw-ar);max-width:560px}
-.iw-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px}
+.iw-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:72px}
 .iw-hint{color:var(--iw-muted);font-size:14px;font-weight:600;min-width:0}
 .iw-btn{appearance:none;white-space:nowrap;flex:none;border:0;cursor:pointer;min-height:44px;min-width:44px;padding:0 20px;border-radius:14px;font:inherit;font-weight:800;letter-spacing:.02em;color:var(--iw-on-highlight);background:linear-gradient(180deg,color-mix(in oklab,var(--iw-highlight) 86%,white) 0%,var(--iw-highlight) 46%);box-shadow:0 4px 0 var(--iw-highlight-deep),0 10px 22px -8px color-mix(in oklab,var(--iw-highlight) 70%,transparent);transition:transform .08s,box-shadow .08s}
 .iw-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--iw-highlight-deep)}
@@ -27,14 +27,16 @@ export const kitCss = /* css */ `
 .iw-title h2{margin:0;font-size:clamp(26px,7vmin,44px);font-weight:900;letter-spacing:-.01em}
 .iw-title p{margin:6px 0 18px;color:var(--iw-muted);font-weight:600}
 .iw-skip{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--iw-line);font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--iw-text);background:color-mix(in oklab,var(--iw-surface) 80%,transparent)}
-.iw-result{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:var(--iw-surface);border:1px solid var(--iw-line);box-shadow:0 -10px 40px -10px rgba(0,0,0,.5);animation:iw-rise .42s cubic-bezier(.2,1.3,.4,1) both;overflow:hidden}
+.iw-result{position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));min-height:68px;z-index:4;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:18px;background:var(--iw-surface);border:1px solid var(--iw-line);box-shadow:0 -10px 40px -10px rgba(0,0,0,.5);animation:iw-rise .42s cubic-bezier(.2,1.3,.4,1) both;overflow:hidden}
 .iw-result[data-win="1"]{border-color:var(--iw-gold)}
 .iw-result[data-win="1"]::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.28) 50%,transparent 60%);transform:translateX(-100%);animation:iw-shine 1.4s .3s ease-out both}
-.iw-badge{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:var(--iw-surface2);color:var(--iw-muted);overflow:hidden}
+.iw-badge{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:var(--iw-surface2);color:var(--iw-muted);overflow:hidden}
 .iw-result[data-win="1"] .iw-badge{background:var(--iw-gold);color:var(--iw-on-gold)}
 .iw-badge svg{width:30px;height:30px}.iw-badge img{width:100%;height:100%;object-fit:cover}
 .iw-result-text{flex:1;min-width:0;text-align:left}
-.iw-result-text strong{display:block;font-size:18px;font-weight:900}
+.iw-result-text strong{display:block;font-size:17px;font-weight:900;line-height:1.15}
+.iw-result .iw-btn{padding:0 14px}
+@container iwroot (max-width:420px){.iw-result .iw-badge{display:none}.iw-result-text span{font-size:13px}}
 .iw-result-text span{display:block;color:var(--iw-muted);font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .iw-confetti{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
 .iw-summary{position:absolute;inset:0;z-index:6;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:radial-gradient(90% 70% at 50% 0%,var(--iw-surface2),var(--iw-base))}
@@ -59,5 +61,5 @@ export const kitCss = /* css */ `
 @keyframes iw-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 @keyframes iw-fade{from{opacity:0}to{opacity:1}}
 .iw-root[data-iw-pace="calm"] *,.iw-root[data-iw-pace="calm"] *::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.2s!important}
-@media (max-height:430px){.iw-bar{min-height:36px}.iw-foot{min-height:44px}.iw-result{padding:6px 8px;border-radius:14px;left:auto;width:min(100%,360px)}.iw-badge{width:40px;height:40px;border-radius:12px}.iw-result-text strong{font-size:15px}.iw-result-text span{font-size:12px;white-space:nowrap}}
+@media (max-height:430px){.iw-bar{min-height:36px}.iw-foot{min-height:56px}.iw-result{min-height:52px;padding:4px 8px}.iw-result-text span{white-space:nowrap}}
 `;

@@ -4,14 +4,14 @@ _Last updated: workspace, shared kit, playground and Scratch Card in place._
 
 ## Status
 
-| Step | State |
-|---|---|
-| Workspace, CI, CLAUDE.md | done |
-| Shared kit (contract, adapters, rng, theme, sound, GameHost, GamePreview, celebration, config) | done, tested |
-| Playground | done |
-| 1 Scratch Card | built; logic tests pass; browser tests pending |
-| 2 Spin the Wheel | next |
-| 3 Gems, 4 Slots, 5 Plinko, 6 Bingo, 7 Piñata, 8 Whack-a-Mole | not started |
+| Step                                                                                           | State                                          |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Workspace, CI, CLAUDE.md                                                                       | done                                           |
+| Shared kit (contract, adapters, rng, theme, sound, GameHost, GamePreview, celebration, config) | done, tested                                   |
+| Playground                                                                                     | done                                           |
+| 1 Scratch Card                                                                                 | built; logic tests pass; browser tests pending |
+| 2 Spin the Wheel                                                                               | next                                           |
+| 3 Gems, 4 Slots, 5 Plinko, 6 Bingo, 7 Piñata, 8 Whack-a-Mole                                   | not started                                    |
 
 ## Blocked
 
