@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockAdapter } from '../src/kit/adapter';
 import type { Outcome, TicketResult } from '../src/kit/contract';
 import { LOSE, win } from '../src/kit/contract';
-import { createGame } from '../src/kit/GameHost';
+import { createGame, winTotal } from '../src/kit/GameHost';
 import type { GameDefinition, StageProps } from '../src/kit/game';
 import { IDLE_MS, useSteps } from '../src/kit/steps';
 import { makeTiers } from './helpers';
@@ -338,5 +338,24 @@ describe('GameHost', () => {
     act(() => void fireEvent.click(g.container.querySelector('[data-iw-reveal-all]')!));
     g.tick(1000);
     expect(document.activeElement).toBe(g.container.querySelector('[data-iw-summary] h2'));
+  });
+
+  it('totals cash as a sum and counts prizes that have no cash value', () => {
+    const t = [
+      ...makeTiers(2),
+      { id: 'free', name: 'Free ticket', rank: 3, valuePence: 0 },
+      { id: 'tee', name: 'T-shirt', rank: 4 },
+    ];
+    const rec = (id: string | null, n: number) => ({
+      ticket: { ticketId: String(n), ticketNumber: n, outcome: id ? win(id) : LOSE },
+      displayed: id ? win(id) : LOSE,
+    });
+    expect(winTotal([rec(null, 1)], t)).toEqual({ count: 0, label: '0 prizes' });
+    expect(winTotal([rec('tier-1', 1), rec('tier-2', 2)], t).label).toBe('£15');
+    expect(winTotal([rec('free', 1)], t).label).toBe('1 prize');
+    expect(winTotal([rec('tier-1', 1), rec('free', 2), rec('tee', 3), rec(null, 4)], t)).toEqual({
+      count: 3,
+      label: '£10 + 2 prizes',
+    });
   });
 });

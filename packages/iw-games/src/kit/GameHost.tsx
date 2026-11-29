@@ -92,20 +92,27 @@ function prizeText(o: Outcome, tiers: readonly PrizeTier[]): string {
   return t ? (t.valueLabel && !t.name.includes(t.valueLabel) ? `${t.name} (${t.valueLabel})` : t.name) : '';
 }
 
+/** The running total: cash prizes are summed, anything else is counted ("£55 + 1 prize"). */
 export function winTotal(
   reveals: readonly RevealRecord[],
   tiers: readonly PrizeTier[],
 ): { count: number; label: string } {
-  const won = reveals.flatMap((r) =>
-    r.displayed.kind === 'win'
-      ? [tiers.find((t) => t.id === (r.displayed as { prizeTierId: string }).prizeTierId)]
-      : [],
-  );
-  const count = won.length;
-  if (count > 0 && won.every((t) => t?.valuePence !== undefined)) {
-    return { count, label: formatPence(won.reduce((s, t) => s + (t?.valuePence ?? 0), 0)) };
+  let count = 0;
+  let pence = 0;
+  let other = 0;
+  for (const r of reveals) {
+    if (r.displayed.kind !== 'win') continue;
+    const id = r.displayed.prizeTierId;
+    const value = tiers.find((t) => t.id === id)?.valuePence ?? 0;
+    count++;
+    if (value > 0) pence += value;
+    else other++;
   }
-  return { count, label: `${count} ${count === 1 ? 'win' : 'wins'}` };
+  const prizes = `${other} ${other === 1 ? 'prize' : 'prizes'}`;
+  return {
+    count,
+    label: pence > 0 ? (other > 0 ? `${formatPence(pence)} + ${prizes}` : formatPence(pence)) : prizes,
+  };
 }
 
 export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {

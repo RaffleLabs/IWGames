@@ -120,13 +120,11 @@ export function PinataStage({
         const v = rng.range(260, 620);
         g.visible = false;
         app.stage.addChild(g);
-        return {
-          g,
-          vx: Math.cos(a) * v,
-          vy: Math.sin(a) * v - 120,
-          spin: rng.range(-7, 7),
-          scale: g.scale.x,
-        };
+        const vy = Math.sin(a) * v - 120;
+        const floor = H - rng.range(26, 70) - CY;
+        // When this piece reaches the floor: the positive root of 620t² + vy·t - floor = 0.
+        const land = (-vy + Math.sqrt(vy * vy + 4 * 620 * floor)) / (2 * 620);
+        return { g, vx: Math.cos(a) * v * 0.6, vy, spin: rng.range(-7, 7), land };
       });
       const chips = Array.from({ length: plan.hits * 5 }, (_, i) => {
         const g = new PIXI.Graphics().rect(-6, -6, 12, 12).fill(colors[i % 4]!);
@@ -208,12 +206,14 @@ export function PinataStage({
               c.g.alpha = 1 - t / 0.9;
             }
           }
+          // Everything that bursts out falls to the floor and stays there, so the stage is never left
+          // empty: a loss ends on a scatter of sweets and paper, a win on the prize above it.
           for (const d of debris) {
-            d.g.visible = sinceBurst >= 0 && sinceBurst < 2.6;
+            d.g.visible = sinceBurst >= 0;
             if (!d.g.visible) continue;
-            d.g.position.set(CX + d.vx * sinceBurst, CY + d.vy * sinceBurst + 620 * sinceBurst * sinceBurst);
-            d.g.rotation = d.spin * sinceBurst;
-            d.g.alpha = clamp01(2.6 - sinceBurst);
+            const t = Math.min(sinceBurst, d.land);
+            d.g.position.set(Math.min(W - 24, Math.max(24, CX + d.vx * t)), CY + d.vy * t + 620 * t * t);
+            d.g.rotation = d.spin * t;
           }
           if (prize) {
             prize.visible = rays.visible = sinceBurst >= 0;

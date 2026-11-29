@@ -90,7 +90,7 @@ export function usePixiScene<S extends Scene>(
             level = Math.max(0.5, level > 1 ? 1 : level - 0.25);
             renderer.resolution = level;
             renderer.resize(width, height);
-            hostRef.current?.setAttribute('data-pixi-res', String(level));
+            canvas.setAttribute('data-pixi-res', String(level));
             slow = 0;
           }
           raf = requestAnimationFrame(tick);
@@ -136,7 +136,7 @@ export const easeInQuad = (t: number) => t * t;
 /** Layout shared by the Pixi stages: a canvas box, an action row, a fallback and a tap layer. */
 export const pixiCss = /* css */ `
 .iw-pixi{position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:3%}
-.iw-pixi-canvas{position:relative;justify-self:center;height:100%;max-width:100%}
+.iw-pixi-canvas{position:relative;justify-self:center;height:100%;max-width:100%;container-type:inline-size}
 .iw-pixi-actions{display:flex;justify-content:center;min-height:48px}
 .iw-pixi-actions .iw-btn{min-width:150px;font-size:18px}
 .iw-pixi-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--iw-muted);font-weight:700;padding:16px}

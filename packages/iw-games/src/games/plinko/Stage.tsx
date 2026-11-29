@@ -10,7 +10,7 @@ import type { PlinkoPlan } from './plan';
 
 const labelCss = /* css */ `
 .iw-plinko-labels{position:absolute;display:flex;pointer-events:none}
-.iw-plinko-labels span{flex:1;min-width:0;text-align:center;font-weight:800;font-size:clamp(8px,2.6cqmin,14px);line-height:1;color:var(--iw-on-highlight);white-space:nowrap;overflow:hidden}
+.iw-plinko-labels span{flex:1;min-width:0;text-align:center;font-weight:800;font-size:min(14px,2.9cqw);line-height:1;color:var(--iw-on-highlight);white-space:nowrap;overflow:hidden}
 .iw-plinko-labels span[data-top="1"]{color:var(--iw-on-gold)}
 `;
 

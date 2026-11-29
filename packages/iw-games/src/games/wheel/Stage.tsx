@@ -108,7 +108,8 @@ export function WheelStage({
             const fill = isTop ? 'var(--iw-gold)' : isTier ? skin.look.prize : skin.look.miss;
             const ink = isTop ? 'var(--iw-on-gold)' : isTier ? skin.look.prizeInk : skin.look.missInk;
             const tier = isTier ? tiers.find((t) => t.id === s.tier) : undefined;
-            const label = tier ? (tier.valueLabel ?? tier.name).slice(0, 10) : 'No win';
+            const full = tier ? (tier.valueLabel ?? tier.name) : 'No win';
+            const label = full.length > 11 ? full.slice(0, 10) + '…' : full;
             const mid = (i + 0.5) * seg;
             const image = tier ? config.tierSymbols[tier.id]?.imageUrl : undefined;
             return (
@@ -152,7 +153,7 @@ export function WheelStage({
                     ))}
                   <text
                     className="iw-wheel-label"
-                    fontSize={label.length > 8 ? 6.6 : 8.5}
+                    fontSize={label.length > 9 ? 5 : label.length > 7 ? 6.8 : 8.5}
                     x={C}
                     y={C}
                     fill={ink}
