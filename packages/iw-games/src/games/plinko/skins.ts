@@ -4,15 +4,15 @@ export const plinkoSkins: readonly Skin[] = [
   {
     id: 'arcade',
     name: 'Arcade Drop',
-    symbols: ['star', 'gift', 'coin', 'clover', 'heart', 'bolt'],
+    symbols: ['gold-bars', 'coins', 'ticket', 'gift', 'star', 'clover'],
     decoys: [],
-    look: { peg: 'glow', ball: 'gold', board: 'surface', ballSymbol: '' },
+    look: { peg: 'highlight', ball: 'gold', board: 'surface', ballSymbol: '' },
   },
   {
     id: 'sweet',
     name: 'Sweet Drop',
     symbols: ['crown', 'gift', 'heart', 'star', 'coin', 'clover'],
     decoys: [],
-    look: { peg: 'highlight', ball: 'text', board: 'surface2', ballSymbol: 'sweet' },
+    look: { peg: 'text', ball: 'text', board: 'surface', ballSymbol: 'sweet' },
   },
 ];

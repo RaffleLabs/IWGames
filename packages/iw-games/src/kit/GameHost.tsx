@@ -95,6 +95,13 @@ function prizeText(o: Outcome, tiers: readonly PrizeTier[]): string {
 }
 
 /** The running total: cash prizes are summed, anything else is counted ("£55 + 1 prize"). */
+/** "Spin the Wheel" -> ["Spin the", "Wheel"]: the last word gets the accent colour. */
+function titleLines(title: string): string[] {
+  const words = title.trim().split(/\s+/);
+  return words.length > 1 ? [words.slice(0, -1).join(' '), words[words.length - 1]!] : words;
+}
+
+/** The running total: cash prizes are summed, anything else is counted ("£55 + 1 prize"). */
 export function winTotal(
   reveals: readonly RevealRecord[],
   tiers: readonly PrizeTier[],
@@ -446,6 +453,12 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
         )}
       </div>
 
+      <div className="iw-heading" aria-hidden="true">
+        {titleLines(config.title ?? def.name).map((t, i) => (
+          <span key={i}>{t}</span>
+        ))}
+      </div>
+
       <div className="iw-stagewrap">
         {load.status === 'loading' && (
           <div className="iw-state" role="status">
@@ -503,6 +516,11 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
             Reveal all
           </button>
         )}
+        {config.poweredBy && (
+          <span className="iw-powered">
+            Powered by <b>RaffleLabs</b>
+          </span>
+        )}
       </div>
       {shown && (
         <div className="iw-result" data-win={shown.displayed.kind === 'win' ? 1 : 0} data-iw-result>
@@ -537,7 +555,7 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
         >
           <span>
             <span className="iw-title-mascot" style={{ display: 'block' }}>
-              <Sym id={def.mascot} hidden />
+              <Sym id={def.mascot} base={config.assetBase} hidden />
             </span>
             <span className="iw-title-name">{config.title ?? def.name}</span>
             <span className="iw-title-hint">{def.hint}</span>

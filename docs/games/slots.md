@@ -1,4 +1,4 @@
-# Slots
+# Prize Machine (id `slots`)
 
 **Component:** `@rafflelabs/iw-games/games/slots` · **Rendering:** PixiJS v8 · **Skins:** Classic Fruit (`fruit`), Treasure Cove (`treasure`), Neon Arcade (`neon`)
 

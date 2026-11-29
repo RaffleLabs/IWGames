@@ -12,6 +12,13 @@ by the browser when a Pixi game is opened).
 The package's `exports` point at `dist/`, so build it (`pnpm --filter @rafflelabs/iw-games build`) or let the
 platform's Vite resolve the source with an alias, as the playground does.
 
+### Serve the artwork
+
+The build puts the pictures in `dist/iw-games/` (symbols, characters, textures; about 1 MB, fetched only as a
+game needs them). Copy or symlink that folder into the platform's public directory so it is served at
+`/iw-games/`. To serve it from somewhere else (a CDN, say), set `assetBase` in the game config to that
+address, ending in `/`.
+
 ## 2. Render a game
 
 ```tsx
@@ -95,5 +102,5 @@ step; it is listed under "what's next" in `PROGRESS.md`). Record the pack in `AS
 - [ ] Real adapter written and covered by a platform test (retry, order, authorisation).
 - [ ] `tiersFromVerityPrizes` given `meta.image_url` for prize images, if operators upload them.
 - [ ] Content-Security-Policy allows inline `<style>` (the package ships its CSS in the components) or a nonce is added.
-- [ ] Meta ad review: Slots uses fruit/treasure/arcade themes and no casino wording; check operator-entered copy too.
+- [ ] Meta ad review: Prize Machine (id `slots`) uses fruit/treasure/arcade themes and no casino wording; check operator-entered copy too.
 - [ ] Visual baselines regenerated on the CI runner (`pnpm e2e --update-snapshots`) and committed.

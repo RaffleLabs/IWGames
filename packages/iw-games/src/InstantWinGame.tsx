@@ -39,6 +39,7 @@ function Shell({ props, problem, onRetry }: { props: GameProps; problem?: string
         {kitCss}
       </style>
       <div className="iw-bar" />
+      <div className="iw-heading" />
       <div className="iw-stagewrap">
         {problem ? (
           <div className="iw-state" role="alert">

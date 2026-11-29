@@ -87,3 +87,27 @@ Each entry is a choice made during the overnight build that you may want to reve
 31. **Wheel labels are cut to 8 characters** (7 plus an ellipsis) so they never run under the hub, and Plinko
     drops its slot labels above 11 slots. Operators with long prize names should set a short `valueLabel`.
 32. **Confetti renders at one canvas pixel per CSS pixel** on every device, for speed.
+
+## Added by the restyle (29 November)
+
+33. **The look now follows the eight approved mockups.** Dark stage, one accent colour, italic wordmark title,
+    glowing accent frames, pill buttons, "Powered by RaffleLabs" in the footer (`poweredBy: false` hides it).
+    The default accent is RaffleLabs green `#8CE05F`. Everything coloured still comes from the operator's one
+    brand colour; dark mode now keeps the stage near-black instead of tinting it heavily.
+34. **Three games were renamed** to steer clear of other people's trade marks and of casino wording:
+    Slots is "Prize Machine", Plinko is "Peg Drop", Whack-a-Mole is "Mole Madness". The ids in code and config
+    (`slots`, `plinko`, `whack`) are unchanged, so nothing stored needs migrating.
+35. **Illustrated art is served as static files, not bundled.** Bundling 1 MB of pictures would have broken
+    the 60 KB per-game budget. Pictures load in the background: the game is playable before they arrive, and a
+    symbol that fails falls back to the code-drawn one. New config field `assetBase` (default `/iw-games/`).
+36. **Only symbols, characters and textures are pictures.** Frames, wheel, cabinet, pegs, tiles and bingo
+    balls are drawn in code so they recolour with the brand. The illustrated symbols keep their own colours.
+37. **The title wordmark shows only on tall screens** (game area 720px or taller). On short phones the play
+    area gets the space.
+38. **Piñata has a visible TAP button** as in the mockup; tapping the piñata itself still works. Bingo has no
+    big "BINGO!" button: it would imply the player has to spot the line, and the outcome is already decided.
+    Mole Madness shows no score, for the same reason.
+39. **The last mole is drawn larger, holding a sign with the prize picture on it** (a blank sign for no win).
+    The characters come with their own mound, so they pop by growing from the feet rather than rising
+    through a clipped hole.
+40. **Operator prize images now work in every game**, including Piñata and Mole Madness.

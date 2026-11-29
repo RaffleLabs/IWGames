@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
+import { symbolUrl } from '../../kit/config';
 import type { StageProps } from '../../kit/game';
 import { tierSymbolMap } from '../../kit/game';
-import { clamp01, pixiCss, symbolFactory, usePixiScene } from '../../kit/pixi';
+import { clamp01, pixiCss, usePixiScene } from '../../kit/pixi';
 import type { Scene } from '../../kit/pixi';
 import { useSteps } from '../../kit/steps';
 import type { Palette } from '../../kit/theme';
@@ -56,7 +57,6 @@ export function PlinkoStage({
     (PIXI, app) => {
       const p = theme.pixi;
       const col = (k: string | undefined) => p[(k as keyof Palette) ?? 'glow'];
-      const sym = symbolFactory(PIXI);
       const symbols = tierSymbolMap(tiers, skin, config);
       const rows = plan.path.length;
       const n = plan.slots.length;
@@ -71,7 +71,7 @@ export function PlinkoStage({
         new PIXI.Graphics()
           .roundRect(6, 6, W - 12, H - 12, 34)
           .fill(col(skin.look.board))
-          .stroke({ width: 4, color: p.line }),
+          .stroke({ width: 5, color: p.highlight }),
       );
       // Slots.
       const glowBin = new PIXI.Graphics()
@@ -82,10 +82,16 @@ export function PlinkoStage({
         const isTop = 'tier' in s && s.tier === tiers[0]!.id;
         const bin = new PIXI.Graphics()
           .roundRect(slotX(i) - dx / 2 + 3, SLOT_Y - 26, dx - 6, 110, 12)
-          .fill('tier' in s ? (isTop ? p.gold : p.highlight) : p.base);
+          .fill('tier' in s ? (isTop ? p.gold : p.highlight) : p.base)
+          .stroke({ width: 2, color: 'tier' in s ? p.base : p.line });
         app.stage.addChild(bin);
         if ('tier' in s) {
-          const icon = sym(symbols.get(s.tier)!, Math.min(dx * 0.62, 40));
+          const id = symbols.get(s.tier)!;
+          const icon = app.sprite(
+            config.tierSymbols[s.tier]?.imageUrl ?? symbolUrl(config, id),
+            Math.min(dx * 0.78, 50),
+            id,
+          );
           icon.position.set(slotX(i), SLOT_Y + 12);
           app.stage.addChild(icon);
         }
@@ -119,7 +125,7 @@ export function PlinkoStage({
       plan.hops.reduce((acc, h) => (ends.push(acc + h), acc + h), 0);
 
       const ball = skin.look.ballSymbol
-        ? sym(skin.look.ballSymbol, ballR * 2.6)
+        ? app.sprite(symbolUrl(config, skin.look.ballSymbol), ballR * 2.8, skin.look.ballSymbol)
         : new PIXI.Graphics()
             .circle(0, 0, ballR)
             .fill(col(skin.look.ball))
@@ -230,7 +236,7 @@ export function PlinkoStage({
       <div className="iw-pixi-actions">
         <button
           type="button"
-          className="iw-btn"
+          className="iw-btn iw-btn-xl"
           disabled={!interactive || steps.step >= 1}
           onClick={() => steps.advance() && sfx('tap')}
           data-iw-action="drop"

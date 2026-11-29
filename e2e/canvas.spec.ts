@@ -144,31 +144,40 @@ test('piñata: a prize is drawn in the middle on a win, and nothing but the floo
   expect(lost).toBeLessThan(200);
 });
 
-test('whack-a-mole: the sign drawn on the canvas has the prize (gold frame) on a win and is plain on a loss', async ({
+test('mole madness: the sign the last mole holds up shows a prize on a win and is blank on a loss', async ({
   page,
 }) => {
-  const goldPixels = async () => {
+  const canvasShot = async () => {
     const c = await canvasBox(page);
-    const shot = await clip(page, {
+    return clip(page, {
       x: Math.round(c.x),
       y: Math.round(c.y),
       w: Math.round(c.width),
       h: Math.round(c.height),
     });
-    const gold = await page.evaluate(() =>
-      getComputedStyle(document.querySelector('.iw-root')!).getPropertyValue('--iw-gold').trim(),
-    );
-    return pixels<number>(
-      page,
-      [shot],
-      `const d=datas[0].data; const g=[parseInt(arg.slice(1,3),16),parseInt(arg.slice(3,5),16),parseInt(arg.slice(5,7),16)]; let n=0; for(let i=0;i<d.length;i+=4) if(Math.abs(d[i]-g[0])+Math.abs(d[i+1]-g[1])+Math.abs(d[i+2]-g[2])<24) n++; return n;`,
-      gold,
-    );
   };
+  // Same seed, so the same mole comes up in the same hole each time. Only what is on the sign may differ.
+  // Compared in 8px blocks by average colour, so a softer picture (the adaptive quality stepping in on a
+  // busy machine) does not count as a difference. Returns how many blocks differ and the box they sit
+  // in, as fractions of the canvas.
+  const DIFF = `const [a,b]=datas; const B=8; let n=0,x0=1e9,y0=1e9,x1=-1,y1=-1; for(let by=0;by+B<=a.height;by+=B)for(let bx=0;bx+B<=a.width;bx+=B){const m=[0,0,0,0,0,0]; for(let y=by;y<by+B;y++)for(let x=bx;x<bx+B;x++){const i=(y*a.width+x)*4; for(let k=0;k<3;k++){m[k]+=a.data[i+k]; m[k+3]+=b.data[i+k];}} if((Math.abs(m[0]-m[3])+Math.abs(m[1]-m[4])+Math.abs(m[2]-m[5]))/(B*B)>45){n++; x0=Math.min(x0,bx); y0=Math.min(y0,by); x1=Math.max(x1,bx+B); y1=Math.max(y1,by+B);}} return {n, w:n?(x1-x0)/a.width:0, h:n?(y1-y0)/a.height:0};`;
+  type Diff = { n: number; w: number; h: number };
   await finish(page, 'whack', 'win:t3');
-  const won = await goldPixels();
+  const won = await canvasShot();
   await finish(page, 'whack', 'lose');
-  const lost = await goldPixels();
-  expect(won).toBeGreaterThan(150);
-  expect(lost).toBeLessThan(10);
+  const lost = await canvasShot();
+  await finish(page, 'whack', 'lose');
+  const lostAgain = await canvasShot();
+  await finish(page, 'whack', 'win:t1');
+  const wonTop = await canvasShot();
+
+  // A replay of the same ticket draws the same picture.
+  expect((await pixels<Diff>(page, [lost, lostAgain], DIFF)).n).toBeLessThan(2);
+  // A win puts a prize picture on the sign: a clear patch of different blocks, no bigger than the sign.
+  const prize = await pixels<Diff>(page, [won, lost], DIFF);
+  expect(prize.n).toBeGreaterThan(8);
+  expect(prize.w).toBeLessThan(0.3);
+  expect(prize.h).toBeLessThan(0.3);
+  // Different prizes put different pictures on it.
+  expect((await pixels<Diff>(page, [won, wonTop], DIFF)).n).toBeGreaterThan(5);
 });

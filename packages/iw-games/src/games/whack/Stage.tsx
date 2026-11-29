@@ -1,14 +1,15 @@
 import { useEffect, useRef } from 'react';
+import { asset, symbolUrl } from '../../kit/config';
 import type { StageProps } from '../../kit/game';
 import { tierSymbolMap } from '../../kit/game';
-import { clamp01, easeOutBack, pixiCss, symbolFactory, usePixiScene } from '../../kit/pixi';
+import { clamp01, easeOutBack, pixiCss, usePixiScene } from '../../kit/pixi';
 import type { Scene } from '../../kit/pixi';
 import { useSteps } from '../../kit/steps';
 import { HOLES } from './plan';
 import type { WhackPlan } from './plan';
 
 const css = /* css */ `
-.iw-whack-holes{position:absolute;inset:27% 2.5% 0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+.iw-whack-holes{position:absolute;inset:11% 2.5% 4%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
 .iw-whack-holes button{appearance:none;border:0;background:transparent;padding:0;cursor:pointer;border-radius:24px;min-width:44px;min-height:44px}
 `;
 
@@ -16,8 +17,11 @@ const W = 600;
 const H = 600;
 const hex = (c: string | undefined) => parseInt((c ?? '#ffffff').slice(1), 16);
 const holeX = (i: number) => 110 + (i % 3) * 190;
-const holeY = (i: number) => 250 + Math.floor(i / 3) * 150;
-const RISE = 170;
+const holeY = (i: number) => 228 + Math.floor(i / 3) * 160;
+/** Drawn size of a character picture (they are square, standing on their bottom edge). */
+const SIZE = 200;
+/** How much larger the sign holder is drawn. */
+const FINALE = 1.6;
 
 type Whack = { hole: number; at: number };
 type WhackScene = Scene & { startAt: number | null; whacks: Whack[]; instant: boolean };
@@ -52,93 +56,57 @@ export function WhackStage({
     W,
     H,
     (PIXI, app) => {
-      const p = theme.pixi;
-      const sym = symbolFactory(PIXI);
       const look = skin.look;
+      const art = (name: string) => asset(config, `characters/${look.critter}-${name}.webp`);
+      // Flat colour first, so there is ground to stand on before (or without) the picture.
       app.stage.addChild(
-        new PIXI.Graphics()
-          .rect(0, 0, W, H)
-          .fill(hex(look.ground))
-          .rect(0, 0, W, 150)
-          .fill(hex(look.groundDark)),
+        new PIXI.Graphics().rect(0, 0, W, H).fill(hex(look.ground)),
+        app.image(asset(config, look.texture!), 0, 0, W, H),
       );
+      /** A picture standing on a point: it grows and squashes from its feet. */
+      const standing = (name: string) => {
+        const g = app.sprite(art(name), SIZE);
+        g.pivot.set(0, SIZE / 2);
+        g.visible = false;
+        return g;
+      };
       const critters = Array.from({ length: HOLES }, (_, i) => {
         const x = holeX(i);
         const y = holeY(i);
-        app.stage.addChild(new PIXI.Graphics().ellipse(x, y, 78, 30).fill(hex(look.hole)));
-        const c = new PIXI.Container();
-        c.position.set(x, y + RISE);
-        const g = new PIXI.Graphics()
-          .roundRect(-52, -78, 104, 170, 50)
-          .fill(hex(look.body))
-          .ellipse(0, 4, 32, 40)
-          .fill(hex(look.belly));
-        if (look.critter === 'alien')
-          g.rect(-3, -112, 6, 36)
-            .fill(hex(look.body))
-            .circle(0, -116, 10)
-            .fill(p.gold)
-            .ellipse(0, -36, 34, 20)
-            .fill(0xffffff)
-            .circle(0, -36, 11)
-            .fill(0x1a1a2e);
-        else
-          g.circle(-40, -70, 16)
-            .fill(hex(look.body))
-            .circle(40, -70, 16)
-            .fill(hex(look.body))
-            .circle(-18, -44, 8)
-            .fill(0x1a1a2e)
-            .circle(18, -44, 8)
-            .fill(0x1a1a2e)
-            .circle(-16, -47, 3)
-            .fill(0xffffff)
-            .circle(20, -47, 3)
-            .fill(0xffffff)
-            .ellipse(0, -24, 12, 8)
-            .fill(0xf28b82)
-            .rect(-7, -16, 6, 9)
-            .fill(0xffffff)
-            .rect(1, -16, 6, 9)
-            .fill(0xffffff);
-        c.addChild(g);
-        // The sign the last critter holds up.
-        const sign = new PIXI.Container();
-        sign.visible = false;
-        sign.addChild(
+        // The empty hole. The pictures bring their own mound, which covers it while they are up.
+        app.stage.addChild(
           new PIXI.Graphics()
-            .rect(-4, -120, 8, 60)
-            .fill(0x8a6a4a)
-            .roundRect(-58, -212, 116, 100, 16)
-            .fill(p.surface)
-            .stroke({ width: 5, color: 'tier' in plan.holds ? p.gold : p.line }),
+            .ellipse(x, y - 14, 70, 24)
+            .fill(hex(look.rim))
+            .ellipse(x, y - 16, 58, 17)
+            .fill(hex(look.hole)),
         );
-        if ('tier' in plan.holds) {
-          const icon = sym(tierSymbolMap(tiers, skin, config).get(plan.holds.tier)!, 76);
-          icon.position.set(0, -162);
-          sign.addChild(icon);
-        } else
-          sign.addChild(
-            new PIXI.Graphics()
-              .circle(0, -162, 26)
-              .stroke({ width: 7, color: p.muted })
-              .rect(-14, -166, 28, 8)
-              .fill(p.muted),
-          );
-        const stars = new PIXI.Graphics();
-        for (let k = 0; k < 5; k++)
-          stars.circle(Math.cos(k * 1.26) * 60, -70 + Math.sin(k * 1.26) * 44, 7).fill(p.text);
-        stars.position.set(x, y);
-        stars.visible = false;
-        // Ground drawn over the part of the critter below the hole's front edge (cheaper than clipping).
-        const cover: number[] = [x - 100, y];
-        for (let k = 0; k <= 12; k++)
-          cover.push(x - 78 * Math.cos((k / 12) * Math.PI), y + 30 * Math.sin((k / 12) * Math.PI));
-        cover.push(x + 100, y, x + 100, y + 190, x - 100, y + 190);
-        app.stage.addChild(c, new PIXI.Graphics().poly(cover).fill(hex(look.ground)), stars);
-        c.addChild(sign);
-        return { c, g, sign, stars, x, y };
+        const up = standing('up');
+        const bonked = standing('bonked');
+        up.position.set(x, y);
+        bonked.position.set(x, y);
+        app.stage.addChild(up, bonked);
+        return { up, bonked, x, y };
       });
+      // The last one, holding the sign. Drawn larger and on top of everything, kept inside the picture.
+      const fx = Math.min(W - 136, Math.max(104, holeX(plan.finale.hole)));
+      const finale = new PIXI.Container();
+      finale.position.set(fx, holeY(plan.finale.hole));
+      finale.visible = false;
+      const holder = app.sprite(art('sign'), SIZE);
+      holder.position.set(0, -SIZE / 2);
+      finale.addChild(holder);
+      if ('tier' in plan.holds) {
+        const id = tierSymbolMap(tiers, skin, config).get(plan.holds.tier)!;
+        const icon = app.sprite(
+          config.tierSymbols[plan.holds.tier]?.imageUrl ?? symbolUrl(config, id),
+          SIZE * Number(look.signSize),
+          id,
+        );
+        icon.position.set((Number(look.signX) - 0.5) * SIZE, (Number(look.signY) - 1) * SIZE);
+        finale.addChild(icon);
+      }
+      app.stage.addChild(finale);
       const s: WhackScene = {
         startAt: null,
         whacks: [],
@@ -148,6 +116,7 @@ export function WhackStage({
           critters.forEach((cr, hole) => {
             let up = 0;
             let bonk = 0;
+            let dizzy = false;
             for (const pop of plan.pops) {
               if (pop.hole !== hole || t < pop.at || t > pop.at + pop.up) continue;
               const local = t - pop.at;
@@ -155,20 +124,21 @@ export function WhackStage({
               const hit = s.whacks.find((w) => w.hole === hole && w.at >= pop.at && w.at <= pop.at + pop.up);
               if (hit) {
                 const since = t - hit.at;
+                dizzy = true;
                 bonk = Math.max(0, 1 - since / 260);
-                up *= clamp01(1 - since / 160);
-                cr.stars.visible = since < 420;
-                cr.stars.alpha = clamp01(1 - since / 420);
-                cr.stars.rotation = since / 200;
+                up = Math.min(up, clamp01(1 - (since - 320) / 160));
               }
             }
-            const finale = hole === plan.finale.hole && t >= plan.finale.at;
-            if (finale) up = easeOutBack(clamp01((t - plan.finale.at) / 420));
-            if (up === 0 && !finale) cr.stars.visible = false;
-            cr.sign.visible = finale;
-            cr.c.y = cr.y + RISE - up * (RISE + 26);
-            cr.g.scale.set(1 + bonk * 0.18, 1 - bonk * 0.3);
+            // The one in the last hole steps aside for the sign holder.
+            if (hole === plan.finale.hole && t >= plan.finale.at) up = 0;
+            cr.up.visible = up > 0 && !dizzy;
+            cr.bonked.visible = up > 0 && dizzy;
+            const shown = dizzy ? cr.bonked : cr.up;
+            shown.scale.set(up * (1 + bonk * 0.16), up * (1 - bonk * 0.24));
           });
+          const rise = t >= plan.finale.at ? easeOutBack(clamp01((t - plan.finale.at) / 420)) : 0;
+          finale.visible = rise > 0;
+          finale.scale.set(FINALE * rise);
         },
       };
       return s;

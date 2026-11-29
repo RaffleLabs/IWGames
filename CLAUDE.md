@@ -8,7 +8,8 @@ package; results come from the Verity engine. Read `PROGRESS.md` first: it says 
 
 ```
 packages/iw-games/src/kit      shared kit: contract, adapter, rng, theme, sound, GameHost, GamePreview, steps
-packages/iw-games/src/art      symbol art, drawn in code
+packages/iw-games/src/art      fallback symbol art, drawn in code
+packages/iw-games/public       illustrated art (WebP), served as static files at /iw-games/
 packages/iw-games/src/games/*  one folder per game: skins.ts, plan.ts, Stage.tsx, index.ts
 packages/iw-games/test         Vitest: kit, host behaviour, and the suite every game must pass
 apps/playground                Vite app for development and for the Playwright tests
@@ -53,7 +54,8 @@ To add a skin, add an entry to the game's `skins.ts`. Nothing else changes.
 6. No casino imagery or wording (chips, tables, roulette, BET, GAMBLE, jackpot).
 7. Server-render safe: nothing touches `window`, `document` or a canvas at import time. Pixi is imported
    dynamically inside effects only.
-8. Original art only, made in code. Record any third-party asset in `ASSETS.md`.
+8. No copied art. Frames and controls are drawn in code from the brand colour; symbols, characters and
+   textures are the pictures in `public/iw-games`. Record every asset and its source in `ASSETS.md`.
 
 ## Working rules
 

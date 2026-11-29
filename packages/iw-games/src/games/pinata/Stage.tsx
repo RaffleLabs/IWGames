@@ -1,19 +1,21 @@
 import { useEffect, useRef } from 'react';
+import { asset, symbolUrl } from '../../kit/config';
 import type { StageProps } from '../../kit/game';
 import { tierSymbolMap } from '../../kit/game';
-import { clamp01, easeOutBack, pixiCss, symbolFactory, usePixiScene } from '../../kit/pixi';
+import { clamp01, easeOutBack, pixiCss, usePixiScene } from '../../kit/pixi';
 import type { Scene } from '../../kit/pixi';
 import { createRng } from '../../kit/rng';
 import { useSteps } from '../../kit/steps';
 import type { PinataPlan } from './plan';
 
-/** What showers out of every piñata. It is a decoy in every skin, so it is never a prize symbol. */
-export const DEBRIS_SYMBOL = 'sweet';
+/** What showers out of every piñata. They are decoys in every skin, so they are never a prize symbol. */
+export const DEBRIS_SYMBOLS = ['sweet', 'sweet-yellow'] as const;
 
 const W = 600;
 const H = 600;
 const CX = 300;
-const CY = 290;
+const CY = 300;
+const SIZE = 400;
 const hex = (c: string | undefined) => parseInt((c ?? '#ffffff').slice(1), 16);
 
 type PinataScene = Scene & { hitTimes: number[]; instant: boolean };
@@ -49,77 +51,37 @@ export function PinataStage({
     (PIXI, app) => {
       const p = theme.pixi;
       const rng = createRng(plan.seed);
-      const sym = symbolFactory(PIXI);
       const colors = [hex(skin.look.c1), hex(skin.look.c2), hex(skin.look.c3), hex(skin.look.c4)];
-      const cones = Number(skin.look.cones ?? 7);
+      const art = (name: string) => asset(config, `characters/${skin.look.art}${name}.webp`);
 
       // The rope hangs inside the swinging container, so it swings with the piñata and is never redrawn.
       const rope = new PIXI.Graphics()
         .moveTo(0, 0)
-        .lineTo(0, CY - 150)
+        .lineTo(0, CY - SIZE / 2 + 16)
         .stroke({ width: 6, color: p.muted });
-      let drawnCracks = 0;
       const swing = new PIXI.Container();
       swing.position.set(CX, 0);
       const body = new PIXI.Container();
       body.position.set(0, CY);
+      const whole = app.sprite(art(''), SIZE);
+      const cracked = app.sprite(art('-cracked'), SIZE);
+      cracked.visible = false;
+      body.addChild(whole, cracked);
       swing.addChild(rope, body);
-      // Cones with stripes and tassels, then the striped ball.
-      for (let i = 0; i < cones; i++) {
-        const a = (i / cones) * Math.PI * 2 - Math.PI / 2;
-        const cone = new PIXI.Graphics();
-        const tip = { x: Math.cos(a) * 170, y: Math.sin(a) * 170 };
-        const l = { x: Math.cos(a - 0.42) * 84, y: Math.sin(a - 0.42) * 84 };
-        const r = { x: Math.cos(a + 0.42) * 84, y: Math.sin(a + 0.42) * 84 };
-        cone.poly([l.x, l.y, tip.x, tip.y, r.x, r.y]).fill(colors[i % 4]!);
-        const mid = (k: number, q: { x: number; y: number }) => ({
-          x: q.x + (tip.x - q.x) * k,
-          y: q.y + (tip.y - q.y) * k,
-        });
-        cone
-          .poly([
-            mid(0.35, l).x,
-            mid(0.35, l).y,
-            mid(0.6, l).x,
-            mid(0.6, l).y,
-            mid(0.6, r).x,
-            mid(0.6, r).y,
-            mid(0.35, r).x,
-            mid(0.35, r).y,
-          ])
-          .fill(colors[(i + 2) % 4]!);
-        cone.circle(tip.x, tip.y, 9).fill(colors[(i + 1) % 4]!);
-        body.addChild(cone);
-      }
-      const ball = new PIXI.Graphics()
-        .circle(0, 0, 96)
-        .fill(colors[0]!)
-        .circle(0, 0, 76)
-        .fill(colors[1]!)
-        .circle(0, 0, 56)
-        .fill(colors[2]!)
-        .circle(0, 0, 36)
-        .fill(colors[3]!)
-        .circle(-34, -40, 16)
-        .fill({ color: 0xffffff, alpha: 0.5 });
-      const cracks = new PIXI.Graphics();
-      body.addChild(ball, cracks);
-      const crackLines = Array.from({ length: plan.hits }, () => {
-        const a = rng.range(0, Math.PI * 2);
-        const pts: number[] = [];
-        for (let k = 0; k <= 4; k++)
-          pts.push(
-            Math.cos(a) * (10 + k * 20) + rng.range(-9, 9),
-            Math.sin(a) * (10 + k * 20) + rng.range(-9, 9),
-          );
-        return pts;
+      // The two halves it splits into. They fly apart and drop out of the picture.
+      const halves = [-1, 1].map((side) => {
+        const g = app.sprite(art(side < 0 ? '-left' : '-right'), SIZE);
+        g.visible = false;
+        return { g, side, spin: rng.range(1.2, 2.2) * side };
       });
+      /** The hit after which the crack shows: about half way to the burst. */
+      const crackFrom = Math.ceil(plan.hits / 2);
 
-      // Everything that flies out on the burst: piñata pieces and sweets.
-      const debris = Array.from({ length: 44 }, (_, i) => {
-        const sweet = i >= 26;
+      // Everything that flies out on the burst: paper and sweets.
+      const debris = Array.from({ length: 40 }, (_, i) => {
+        const sweet = i >= 22;
         const g = sweet
-          ? sym(DEBRIS_SYMBOL, rng.range(30, 46))
+          ? app.sprite(symbolUrl(config, DEBRIS_SYMBOLS[i % 2]!), rng.range(40, 58), DEBRIS_SYMBOLS[i % 2])
           : new PIXI.Graphics().poly([-14, 10, 0, -16, 14, 10]).fill(colors[i % 4]!);
         const a = rng.range(-Math.PI, 0) + (sweet ? rng.range(-0.3, 0.3) : 0);
         const v = rng.range(260, 620);
@@ -162,14 +124,17 @@ export function PinataStage({
       }
       rays.position.set(CX, CY);
       rays.visible = false;
-      const prize =
-        'tier' in plan.inside ? sym(tierSymbolMap(tiers, skin, config).get(plan.inside.tier)!, 190) : null;
-      const prizeScale = prize?.scale.x ?? 1;
+      let prize: import('pixi.js').Container | null = null;
+      if ('tier' in plan.inside) {
+        const id = tierSymbolMap(tiers, skin, config).get(plan.inside.tier)!;
+        prize = app.sprite(config.tierSymbols[plan.inside.tier]?.imageUrl ?? symbolUrl(config, id), 210, id);
+      }
+      const prizeScale = 1;
       if (prize) {
         prize.position.set(CX, CY);
         prize.visible = false;
       }
-      app.stage.addChild(swing, rays);
+      app.stage.addChild(swing, ...halves.map((h) => h.g), rays);
       if (prize) app.stage.addChild(prize);
 
       const s: PinataScene = {
@@ -190,15 +155,16 @@ export function PinataStage({
           });
           swing.rotation = angle;
           body.scale.set(1 + 0.14 * Math.max(0, squash), 1 - 0.14 * Math.max(0, squash));
-          // Cracks are redrawn only when a hit lands, not every frame.
-          const shownCracks = Math.min(n, plan.hits - 1);
-          if (shownCracks !== drawnCracks) {
-            drawnCracks = shownCracks;
-            cracks.clear();
-            for (let i = 0; i < shownCracks; i++)
-              cracks
-                .poly(crackLines[i]!, false)
-                .stroke({ width: 5, color: 0x2b1b12, cap: 'round', join: 'round' });
+          cracked.visible = n >= crackFrom;
+          whole.visible = !cracked.visible;
+          for (const h of halves) {
+            h.g.visible = sinceBurst >= 0 && sinceBurst < 1.6;
+            if (!h.g.visible) continue;
+            h.g.position.set(
+              CX + h.side * 240 * sinceBurst,
+              CY - 260 * sinceBurst + 900 * sinceBurst * sinceBurst,
+            );
+            h.g.rotation = h.spin * sinceBurst;
           }
           swing.visible = rope.visible = sinceBurst < 0;
           for (const c of chips) {
@@ -251,7 +217,7 @@ export function PinataStage({
       ? `A prize fell out: ${tiers.find((t) => t.id === (plan.inside as { tier: string }).tier)?.name}`
       : 'Only sweets fell out';
   return (
-    <div className="iw-pixi" data-iw-pinata data-pixi={status} style={{ gridTemplateRows: 'minmax(0,1fr)' }}>
+    <div className="iw-pixi" data-iw-pinata data-pixi={status}>
       <style href="iw-pixi" precedence="iw">
         {pixiCss}
       </style>
@@ -262,9 +228,21 @@ export function PinataStage({
           className="iw-pixi-tap"
           disabled={!interactive || burst}
           onClick={() => steps.advance()}
-          data-iw-action="hit"
-          aria-label="Hit the piñata"
+          tabIndex={-1}
+          aria-hidden="true"
         />
+      </div>
+      <div className="iw-pixi-actions" style={{ visibility: burst ? 'hidden' : undefined }}>
+        <button
+          type="button"
+          className="iw-btn iw-btn-xl"
+          disabled={!interactive || burst}
+          onClick={() => steps.advance()}
+          data-iw-action="hit"
+          aria-label="Tap the piñata"
+        >
+          TAP
+        </button>
       </div>
       {steps.done && <span className="iw-sr">{fell}</span>}
     </div>

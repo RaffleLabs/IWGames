@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { asset } from '../../kit/config';
 import type { StageProps } from '../../kit/game';
 import { tierSymbolMap } from '../../kit/game';
 import { useSteps } from '../../kit/steps';
@@ -9,14 +10,14 @@ import type { WheelPlan } from './plan';
 
 const css = /* css */ `
 .iw-wheel{position:absolute;inset:0}
-.iw-wheel::before{content:"";position:absolute;inset:3% 3% -3%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5) 82%,transparent)}
+.iw-wheel::before{content:"";position:absolute;inset:-4%;border-radius:50%;background:radial-gradient(closest-side,transparent 86%,var(--iw-glow) 90%,transparent 100%);opacity:.5}
 .iw-wheel svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .iw-wheel-layer{pointer-events:none}
 .iw-wheel-disc{position:absolute;inset:0;will-change:transform;transform:rotate(var(--angle,0deg));transition:transform var(--spin,0ms) cubic-bezier(.14,.62,.12,1)}
 .iw-wheel-disc[data-idle="1"]{animation:iw-wheel-idle 2.4s ease-in-out infinite}
 @keyframes iw-wheel-idle{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
 .iw-root[data-iw-reduced="1"] .iw-wheel-disc,.iw-root[data-iw-pace="calm"] .iw-wheel-disc{transition:none!important;animation:none!important}
-.iw-wheel-label{font:800 8.5px ui-rounded,system-ui,sans-serif;letter-spacing:.02em}
+.iw-wheel-label{font:italic 900 8.5px system-ui,sans-serif;letter-spacing:.02em}
 .iw-wheel-bulb{animation:iw-wheel-bulb 1s steps(1) infinite}
 .iw-wheel-bulb:nth-of-type(even){animation-delay:.5s}
 @keyframes iw-wheel-bulb{0%{opacity:1}50%{opacity:.35}}
@@ -25,11 +26,11 @@ const css = /* css */ `
 @keyframes iw-wheel-flick{0%,100%{transform:rotate(0)}50%{transform:rotate(-9deg)}}
 .iw-wheel-hit{animation:iw-wheel-hit .7s ease-in-out infinite}
 @keyframes iw-wheel-hit{0%,100%{opacity:.25}50%{opacity:1}}
-.iw-wheel-go{position:absolute;left:50%;top:50%;width:26%;aspect-ratio:1;min-width:64px;transform:translate(-50%,-50%);border-radius:50%;padding:0;font-size:clamp(14px,5cqmin,22px);letter-spacing:.06em}
+.iw-wheel-go{position:absolute;left:50%;top:50%;width:26%;aspect-ratio:1;min-width:64px;transform:translate(-50%,-50%);border-radius:50%;padding:0;font-size:clamp(14px,5cqmin,22px);letter-spacing:.06em;background:radial-gradient(circle at 50% 30%,var(--iw-surface2),var(--iw-base));color:var(--iw-accent-text);border:3px solid var(--iw-highlight);box-shadow:0 0 18px -2px var(--iw-glow),inset 0 2px 6px rgba(255,255,255,.12)}
 .iw-wheel-go:active{transform:translate(-50%,-50%) scale(.94)}
 .iw-wheel-go:disabled{opacity:1}
 .iw-wheel-go[data-idle="1"]{animation:iw-wheel-pulse 1.2s ease-in-out infinite}
-@keyframes iw-wheel-pulse{0%,100%{box-shadow:0 4px 0 var(--iw-highlight-deep),0 0 0 0 var(--iw-glow)}50%{box-shadow:0 4px 0 var(--iw-highlight-deep),0 0 0 10px transparent}}
+@keyframes iw-wheel-pulse{0%,100%{box-shadow:0 0 18px -2px var(--iw-glow),0 0 0 0 var(--iw-glow)}50%{box-shadow:0 0 18px -2px var(--iw-glow),0 0 0 10px transparent}}
 `;
 
 const C = 110;
@@ -71,6 +72,8 @@ export function WheelStage({
   const symbols = tierSymbolMap(tiers, skin, config);
   const landed = segmentAt(plan.finalAngle, n);
   const top = tiers[0]!.id;
+  // A picture that fails to load falls back to the drawn symbol.
+  const [noArt, setNoArt] = useState<readonly string[]>([]);
 
   // Ticks that slow down with the wheel. Cosmetic only.
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -95,8 +98,9 @@ export function WheelStage({
         {css}
       </style>
       <svg className="iw-wheel-layer" viewBox="0 0 220 220" aria-hidden="true">
-        <circle cx={C} cy={C} r={R + 9} fill={skin.look.rim} />
-        <circle cx={C} cy={C} r={R + 9} fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="1.5" />
+        <circle cx={C} cy={C} r={R + 9} fill="var(--iw-base)" />
+        <circle cx={C} cy={C} r={R + 8.2} fill="none" stroke={skin.look.rim} strokeWidth="1.8" />
+        <circle cx={C} cy={C} r={R + 0.8} fill="none" stroke={skin.look.rim} strokeWidth="1.6" />
         {skin.look.bulbs === '1' &&
           Array.from({ length: 16 }, (_, i) => (
             <circle
@@ -104,8 +108,8 @@ export function WheelStage({
               className="iw-wheel-bulb"
               cx={pt(i * 22.5, R + 4.5).split(',')[0]}
               cy={pt(i * 22.5, R + 4.5).split(',')[1]}
-              r="2.6"
-              fill="var(--iw-glow)"
+              r="2.3"
+              fill="#fff"
             />
           ))}
       </svg>
@@ -131,14 +135,19 @@ export function WheelStage({
             // Labels run from the rim towards the hub, so they are kept short enough never to reach it.
             const label = full.length > 8 ? full.slice(0, 7).trimEnd() + '…' : full;
             const mid = (i + 0.5) * seg;
-            const image = tier ? config.tierSymbols[tier.id]?.imageUrl : undefined;
+            const custom = tier ? config.tierSymbols[tier.id]?.imageUrl : undefined;
+            const symbol = tier ? symbols.get(tier.id)! : '';
+            const image =
+              custom ??
+              (tier && !noArt.includes(symbol) ? asset(config, `symbols/${symbol}.webp`) : undefined);
+            const icon = n <= 10 ? 22 : 18;
             return (
               <g key={i}>
                 <path
                   d={`M${C},${C} L${pt(i * seg, R)} A${R},${R} 0 0 1 ${pt((i + 1) * seg, R)} Z`}
                   fill={fill}
-                  stroke="rgba(0,0,0,.28)"
-                  strokeWidth="1"
+                  stroke="var(--iw-base)"
+                  strokeWidth="1.6"
                 />
                 {steps.done && i === landed && (
                   <path
@@ -155,20 +164,21 @@ export function WheelStage({
                     (image ? (
                       <image
                         href={image}
-                        x={C - 10}
-                        y={C - R + 6}
-                        width="20"
-                        height="20"
-                        preserveAspectRatio="xMidYMid slice"
+                        x={C - icon / 2}
+                        y={C - R + 5}
+                        width={icon}
+                        height={icon}
+                        preserveAspectRatio={custom ? 'xMidYMid slice' : 'xMidYMid meet'}
+                        onError={() => setNoArt((list) => (list.includes(symbol) ? list : [...list, symbol]))}
                       />
                     ) : (
                       <svg
-                        x={C - 10}
-                        y={C - R + 6}
-                        width="20"
-                        height="20"
+                        x={C - icon / 2}
+                        y={C - R + 5}
+                        width={icon}
+                        height={icon}
                         viewBox="0 0 100 100"
-                        dangerouslySetInnerHTML={{ __html: symbolArt(symbols.get(tier.id)!).svg }}
+                        dangerouslySetInnerHTML={{ __html: symbolArt(symbol).svg }}
                       />
                     ))}
                   <text
@@ -179,7 +189,7 @@ export function WheelStage({
                     fill={ink}
                     textAnchor="end"
                     dominantBaseline="central"
-                    transform={`rotate(-90 ${C} ${C}) translate(${tier ? R - 27 : R - 12} 0)`}
+                    transform={`rotate(-90 ${C} ${C}) translate(${tier ? R - icon - 6 : R - 12} 0)`}
                     opacity={tier ? 1 : 0.85}
                   >
                     {label}
@@ -194,12 +204,12 @@ export function WheelStage({
         <g className="iw-wheel-pointer">
           <path
             d={`M${C - 11},2 L${C + 11},2 L${C},30 Z`}
-            fill="var(--iw-text)"
+            fill="var(--iw-highlight)"
             stroke="var(--iw-base)"
             strokeWidth="2.5"
             strokeLinejoin="round"
           />
-          <circle cx={C} cy="9" r="3.5" fill="var(--iw-highlight)" />
+          <circle cx={C} cy="9" r="3.5" fill="var(--iw-base)" />
         </g>
       </svg>
       <button

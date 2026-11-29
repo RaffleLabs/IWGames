@@ -6,4 +6,4 @@
  */
 import 'pixi.js/graphics';
 
-export { Container, Graphics, GraphicsContext, WebGLRenderer } from 'pixi.js';
+export { Container, Graphics, GraphicsContext, Sprite, Texture, WebGLRenderer } from 'pixi.js';

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMockAdapter } from '../src/kit/adapter';
 import { gameConfigSchema, parseConfig, tryParseConfig } from '../src/kit/config';
 import { pinataSkins } from '../src/games/pinata/skins';
-import { DEBRIS_SYMBOL } from '../src/games/pinata/Stage';
+import { DEBRIS_SYMBOLS } from '../src/games/pinata/Stage';
 import {
   fromVerityEntry,
   LOSE,
@@ -286,10 +286,12 @@ describe('config safety', () => {
   });
   it('what showers out of a piñata is never a prize symbol, in any skin, for any number of tiers', () => {
     for (const skin of pinataSkins) {
-      expect(skin.decoys).toContain(DEBRIS_SYMBOL);
-      for (const n of [1, 4, 9, 14]) {
-        const map = tierSymbolMap(makeTiers(n), skin, parseConfig({ game: 'pinata' }));
-        expect([...map.values()]).not.toContain(DEBRIS_SYMBOL);
+      for (const debris of DEBRIS_SYMBOLS) {
+        expect(skin.decoys).toContain(debris);
+        for (const n of [1, 4, 9, 14]) {
+          const map = tierSymbolMap(makeTiers(n), skin, parseConfig({ game: 'pinata' }));
+          expect([...map.values()]).not.toContain(debris);
+        }
       }
     }
   });

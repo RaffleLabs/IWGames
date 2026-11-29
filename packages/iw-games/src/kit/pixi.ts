@@ -4,7 +4,17 @@ import { symbolSvg } from '../art/symbols';
 
 export type Pixi = typeof import('./pixi-lib');
 /** What a scene is handed: a root container to add things to. */
-export type PixiApp = { stage: import('pixi.js').Container };
+export type PixiApp = {
+  stage: import('pixi.js').Container;
+  /**
+   * A picture, centred on its own position and fitted inside `size` logical pixels. It is added to
+   * the scene straight away and appears when its file arrives, so a slow connection never holds up
+   * the game. If the file cannot be loaded, `fallbackSymbol` (a code-drawn symbol id) is drawn instead.
+   */
+  sprite: (url: string, size: number, fallbackSymbol?: string) => import('pixi.js').Container;
+  /** A picture stretched over a rectangle (backgrounds). */
+  image: (url: string, x: number, y: number, w: number, h: number) => import('pixi.js').Sprite;
+};
 
 /** A scene built by a game. `frame` is called every tick with wall-clock milliseconds. */
 export type Scene = { frame: (now: number) => void; destroy?: () => void };
@@ -71,7 +81,59 @@ export function usePixiScene<S extends Scene>(
         canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
         canvas.setAttribute('aria-hidden', 'true');
         hostRef.current.prepend(canvas);
-        const made = build(PIXI, { stage });
+        const textures = new Map<string, Promise<import('pixi.js').Texture>>();
+        const texture = (url: string) => {
+          let t = textures.get(url);
+          if (!t) {
+            t = new Promise((resolve, reject) => {
+              const img = new Image();
+              img.crossOrigin = 'anonymous';
+              img.onload = () => resolve(PIXI.Texture.from(img));
+              img.onerror = () => reject(new Error(`Could not load ${url}`));
+              img.src = url;
+            });
+            textures.set(url, t);
+          }
+          return t;
+        };
+        const fallback = symbolFactory(PIXI);
+        const made = build(PIXI, {
+          stage,
+          sprite(url, size, fallbackSymbol) {
+            const box = new PIXI.Container();
+            const sp = new PIXI.Sprite();
+            sp.anchor.set(0.5);
+            box.addChild(sp);
+            texture(url).then(
+              (tex) => {
+                if (cancelled || box.destroyed) return;
+                sp.texture = tex;
+                sp.scale.set(size / Math.max(tex.width, tex.height));
+              },
+              () => {
+                if (cancelled || box.destroyed || !fallbackSymbol) return;
+                const g = fallback(fallbackSymbol, size);
+                g.position.set(0, 0);
+                box.addChild(g);
+              },
+            );
+            return box;
+          },
+          image(url, x, y, w, h) {
+            const sp = new PIXI.Sprite();
+            sp.position.set(x, y);
+            texture(url).then(
+              (tex) => {
+                if (cancelled || sp.destroyed) return;
+                sp.texture = tex;
+                sp.width = w;
+                sp.height = h;
+              },
+              () => undefined,
+            );
+            return sp;
+          },
+        });
         scene.current = made;
         // Adaptive quality: while frames run slower than about 45fps, step the internal resolution
         // down (the canvas is stretched by CSS, so layout never changes). If it reaches the floor

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
+import { symbolUrl } from '../../kit/config';
 import type { StageProps } from '../../kit/game';
 import { cellSymbol } from '../../kit/game';
-import { clamp01, easeOutCubic, pixiCss, symbolFactory, usePixiScene } from '../../kit/pixi';
+import { clamp01, easeOutCubic, pixiCss, usePixiScene } from '../../kit/pixi';
 import type { Scene } from '../../kit/pixi';
 import { useSteps } from '../../kit/steps';
 import { symbolArt } from '../../art/symbols';
@@ -46,7 +47,6 @@ export function SlotsStage({
     W,
     H,
     (PIXI, app) => {
-      const sym = symbolFactory(PIXI);
       const p = theme.pixi;
       const trim = p[(skin.look.trim as 'gold' | 'glow' | 'highlight') ?? 'gold'];
       const n = plan.reels;
@@ -59,7 +59,9 @@ export function SlotsStage({
         const box = new PIXI.Container();
         box.x = 40 + i * reelW;
         const icons = cells.map((cell, k) => {
-          const g = sym(cellSymbol(cell, tiers, skin, config), Math.min(reelW, CELL) * 0.74);
+          const id = cellSymbol(cell, tiers, skin, config);
+          const custom = 'tier' in cell ? config.tierSymbols[cell.tier]?.imageUrl : undefined;
+          const g = app.sprite(custom ?? symbolUrl(config, id), Math.min(reelW, CELL) * 0.84, id);
           g.position.set(reelW / 2, k * CELL + CELL / 2);
           box.addChild(g);
           return g;
@@ -82,12 +84,12 @@ export function SlotsStage({
       app.stage.addChild(
         new PIXI.Graphics()
           .roundRect(0, 0, W, H, 36)
-          .fill(p.highlightDeep)
-          .roundRect(6, 4, W - 12, H - 12, 32)
+          .fill(p.highlight)
+          .roundRect(6, 6, W - 12, H - 12, 32)
           .cut(),
         new PIXI.Graphics()
-          .roundRect(6, 4, W - 12, H - 12, 32)
-          .fill(p.highlight)
+          .roundRect(6, 6, W - 12, H - 12, 32)
+          .fill(p.surface)
           .roundRect(30, TOP - 10, W - 60, CELL * 3 + 20, 22)
           .cut(),
         new PIXI.Graphics()
@@ -100,9 +102,9 @@ export function SlotsStage({
       const y = TOP + CELL * 1.5;
       const marks = new PIXI.Graphics()
         .poly([22, y - 16, 44, y, 22, y + 16])
-        .fill(p.text)
+        .fill(p.highlight)
         .poly([W - 22, y - 16, W - 44, y, W - 22, y + 16])
-        .fill(p.text);
+        .fill(p.highlight);
       const bar = new PIXI.Graphics()
         .roundRect(40, y - CELL / 2 + 4, W - 80, CELL - 8, 12)
         .stroke({ width: 8, color: p.gold });
@@ -169,7 +171,7 @@ export function SlotsStage({
       <div className="iw-pixi-actions">
         <button
           type="button"
-          className="iw-btn"
+          className="iw-btn iw-btn-xl"
           disabled={!interactive || steps.step >= 1}
           onClick={() => steps.advance() && sfx('tap')}
           data-iw-action="spin"

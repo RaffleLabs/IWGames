@@ -105,6 +105,13 @@ See `docs/INTEGRATION.md`. In short:
 3. Store `gameConfigSchema` per competition and wire `GamePreview` into the operator dashboard.
 4. Licensed sound pack through the manifest; a `soundManifest` prop on the host is still to add.
 
+## Restyle to the mockups (29 November)
+
+All eight games and the shared screen were restyled to match the approved mockups, using the supplied
+artwork (30 symbols, 14 characters, 4 textures). See `DECISIONS.md` items 33 to 40. Slots, Plinko and
+Whack-a-Mole are now shown as Prize Machine, Peg Drop and Mole Madness (ids unchanged). The platform must
+serve `dist/iw-games/` at `/iw-games/` (or set `assetBase`).
+
 ## Known issues and what's next
 
 - No error boundary around a game chunk that fails to load (a remount retries; there is no "Try again" button).
@@ -114,7 +121,9 @@ See `docs/INTEGRATION.md`. In short:
 - The gold win ring is faint on light themes (the tick and the words still mark the win).
 - Wheel and Plinko labels are short: long prize names are cut ("Apple iPho…") or left to the symbol.
 - With many prize tiers (10+) the wheel and Plinko board get crowded; not checked on screen.
-- Piñata and Whack-a-Mole ignore operator images; Whack-a-Mole's board has an empty band at the top.
+- If the character pictures fail to load, Mole Madness and Piñata show an empty scene (the result card and
+  the screen-reader text still give the result). There is no code-drawn fallback for characters.
+- The illustrated art is AI-generated; ownership and likeness check still to do (`ASSETS.md`).
 - Tests still missing: hydration of a server-rendered page, long operator text at 320px, the theme prop
   changing mid-game in a browser, 10+ tiers on screen.
 - Not built: Domino Run (RaffleX's newest), more skins, background music beyond a simple loop.

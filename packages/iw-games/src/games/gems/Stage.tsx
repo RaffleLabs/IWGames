@@ -9,15 +9,15 @@ import type { GemsPlan } from './plan';
 
 const css = /* css */ `
 .iw-gems{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:3%}
-.iw-gems-left{justify-self:center;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--iw-muted)}
-.iw-gems-left b{color:var(--iw-text)}
-.iw-gems-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:3%;aspect-ratio:1;height:100%;max-width:100%;justify-self:center}
+.iw-gems-left{justify-self:center;font-weight:900;font-style:italic;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--iw-text);padding:6px 16px;border-radius:999px;border:2px solid var(--iw-highlight);box-shadow:0 0 14px -4px var(--iw-glow)}
+.iw-gems-left b{color:var(--iw-accent-text);margin-left:6px;font-size:15px}
+.iw-gems-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:3%;padding:4%;aspect-ratio:1;height:100%;max-width:100%;justify-self:center}
 .iw-gem{position:relative;appearance:none;border:0;padding:0;margin:0;background:none;cursor:pointer;min-width:44px;min-height:44px;perspective:400px;font:inherit;color:inherit;border-radius:var(--shape)}
 .iw-gem-in{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
 .iw-gem[data-open="1"] .iw-gem-in{transform:rotateY(180deg)}
 .iw-gem-face{position:absolute;inset:0;border-radius:var(--shape);backface-visibility:hidden;display:grid;place-items:center}
-.iw-gem-back{background:linear-gradient(150deg,var(--tile-a),var(--tile-b));box-shadow:inset 0 2px 0 rgba(255,255,255,.3),inset 0 -4px 0 rgba(0,0,0,.25),0 6px 12px -6px rgba(0,0,0,.6);color:var(--tile-ink);font-weight:900;font-size:clamp(14px,5cqmin,26px)}
-.iw-gem-front{transform:rotateY(180deg);padding:14%;background:radial-gradient(circle at 50% 35%,var(--iw-surface),var(--iw-base));box-shadow:inset 0 3px 8px rgba(0,0,0,.4)}
+.iw-gem-back{background:radial-gradient(120% 90% at 30% 12%,rgba(255,255,255,.55),transparent 42%),linear-gradient(160deg,var(--tile-a),var(--tile-b));box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -5px 0 rgba(0,0,0,.22),0 6px 12px -6px rgba(0,0,0,.7),0 0 14px -6px var(--iw-glow);text-shadow:0 1px 0 rgba(255,255,255,.35);color:var(--tile-ink);font-weight:900;font-size:clamp(14px,5cqmin,26px)}
+.iw-gem-front{transform:rotateY(180deg);padding:8%;background:radial-gradient(circle at 50% 40%,color-mix(in oklab,var(--iw-highlight) 20%,var(--iw-base)),var(--iw-base) 75%);box-shadow:inset 0 3px 10px rgba(0,0,0,.55),inset 0 0 0 2px color-mix(in oklab,var(--iw-highlight) 45%,transparent)}
 .iw-gem:not([data-open="1"]):not(:disabled):active .iw-gem-in{transform:scale(.92)}
 .iw-gem[data-locked="1"] .iw-gem-back{opacity:.35;box-shadow:none}
 .iw-gem[data-match="1"] .iw-gem-front{box-shadow:inset 0 0 0 4px var(--iw-gold),0 0 22px var(--iw-glow)}
@@ -95,7 +95,7 @@ export function GemsStage({
       <div className="iw-gems-left" data-iw-picks-left={PICKS - opened.length}>
         Picks left <b>{PICKS - opened.length}</b>
       </div>
-      <div className="iw-gems-grid">
+      <div className="iw-gems-grid iw-panel">
         {Array.from({ length: TILES }, (_, tile) => {
           const k = opened.indexOf(tile);
           const cell = k >= 0 ? plan.picks[k]! : null;
@@ -124,7 +124,7 @@ export function GemsStage({
                   ?
                 </span>
                 <span className="iw-gem-face iw-gem-front">
-                  {sym && <Sym id={sym} imageUrl={image} hidden />}
+                  {sym && <Sym id={sym} base={config.assetBase} imageUrl={image} hidden />}
                 </span>
               </span>
               {isMatch && (

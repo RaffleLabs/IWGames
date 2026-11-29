@@ -52,7 +52,7 @@ const TIERS: PrizeTier[] = Array.from(
 const initial: Settings = {
   game: (GAME_IDS as readonly string[]).includes(q.get('game') ?? '') ? (q.get('game') as GameId) : 'scratch',
   skin: q.get('skin') ?? '',
-  color: '#' + (q.get('color') ?? '6d28d9').replace('#', ''),
+  color: '#' + (q.get('color') ?? '8CE05F').replace('#', ''),
   dark: q.get('dark') !== '0',
   tickets: Math.max(1, Math.min(50, Number(q.get('tickets') ?? 3))),
   force: q.get('force') ?? 'random',

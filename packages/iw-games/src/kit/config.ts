@@ -13,7 +13,7 @@ export const gameConfigSchema = z.object({
   game: z.enum(GAME_IDS),
   /** A skin id of the chosen game; unknown ids fall back to the game's first skin. */
   skin: z.optional(z.string()),
-  brandColor: z._default(hex, '#6d28d9'),
+  brandColor: z._default(hex, '#8CE05F'),
   colorMode: z._default(z.enum(['light', 'dark']), 'dark'),
   titleScreen: z._default(z.boolean(), true),
   title: z.optional(copy(40)),
@@ -23,6 +23,18 @@ export const gameConfigSchema = z.object({
   sound: z._default(z.boolean(), true),
   music: z._default(z.boolean(), false),
   revealAll: z._default(z.boolean(), true),
+  /** Small "Powered by RaffleLabs" line under the game (only shown on tall screens). */
+  poweredBy: z._default(z.boolean(), true),
+  /**
+   * Where the package's picture files are served from: the folder that holds `symbols/`,
+   * `characters/` and `textures/` (copy `public/iw-games` from the package into your site).
+   */
+  assetBase: z._default(
+    z
+      .string()
+      .check(z.regex(/^(https?:\/\/[^\s]+|\/(?!\/)[^\s]*)\/$/, 'Expected a URL or site path ending in /')),
+    '/iw-games/',
+  ),
   /** Per prize tier: a built-in symbol id and/or an operator image to use as the game symbol. */
   tierSymbols: z._default(
     z.record(z.string(), z.object({ symbol: z.optional(z.string()), imageUrl: z.optional(imageUrlSchema) })),
@@ -63,3 +75,9 @@ export function tryParseConfig(input: GameConfigInput): GameConfig | null {
     return null;
   }
 }
+
+/** The address of one of the package's picture files, e.g. asset(config, 'symbols/star.webp'). */
+/** Where a symbol's picture lives. */
+export const symbolUrl = (config: { assetBase: string }, id: string) =>
+  `${config.assetBase}symbols/${id}.webp`;
+export const asset = (config: Pick<GameConfig, 'assetBase'>, path: string) => config.assetBase + path;

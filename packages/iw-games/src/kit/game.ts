@@ -119,13 +119,17 @@ const ALL_SYMBOLS = [
   'planet',
   'moon',
   'rocket',
-  'sweet',
+  'coins',
+  'gold-bars',
+  'ticket',
   'gem-ruby',
   'gem-emerald',
   'gem-sapphire',
   'gem-amethyst',
   'gem-topaz',
   'gem-opal',
+  'sweet',
+  'sweet-yellow',
 ];
 
 let mapCache: { tiers: unknown; skin: unknown; config: unknown; map: Map<string, string> } | null = null;

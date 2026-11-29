@@ -44,14 +44,14 @@ export const GAMES: Partial<Record<GameId, GameEntry>> = {
   gems: entry('gems', 'Gems', gemsSkins, false, () => import('./games/gems/index')),
   slots: entry(
     'slots',
-    'Slots',
+    'Prize Machine',
     slotsSkins,
     true,
     withPixi(() => import('./games/slots/index')),
   ),
   plinko: entry(
     'plinko',
-    'Plinko',
+    'Peg Drop',
     plinkoSkins,
     true,
     withPixi(() => import('./games/plinko/index')),
@@ -66,7 +66,7 @@ export const GAMES: Partial<Record<GameId, GameEntry>> = {
   ),
   whack: entry(
     'whack',
-    'Whack-a-Mole',
+    'Mole Madness',
     whackSkins,
     true,
     withPixi(() => import('./games/whack/index')),

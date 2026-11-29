@@ -19,9 +19,9 @@ export const gemsSkins: readonly Skin[] = [
     symbols: ['crown', 'shell', 'coin', 'key', 'anchor', 'gem-opal'],
     decoys: ['star', 'heart', 'planet'],
     look: {
-      tileA: 'var(--iw-surface2)',
-      tileB: 'var(--iw-surface)',
-      tileInk: 'var(--iw-accent-text)',
+      tileA: 'var(--iw-gold)',
+      tileB: 'color-mix(in oklab, var(--iw-gold) 70%, #000)',
+      tileInk: 'var(--iw-on-gold)',
       shape: '50%',
     },
   },
