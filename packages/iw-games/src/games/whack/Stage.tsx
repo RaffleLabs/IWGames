@@ -190,7 +190,10 @@ export function WhackStage({
     sfx('whack');
     if (steps.step === 0) steps.advance();
     else steps.touch();
-    if (startAt.current !== null) whacks.current.push({ hole, at: performance.now() - startAt.current });
+    if (startAt.current !== null) {
+      whacks.current.push({ hole, at: performance.now() - startAt.current });
+      if (whacks.current.length > 40) whacks.current.splice(0, whacks.current.length - 40);
+    }
   };
 
   const sign =

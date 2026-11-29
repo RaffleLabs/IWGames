@@ -73,25 +73,24 @@ export function usePixiScene<S extends Scene>(
         hostRef.current.prepend(canvas);
         const made = build(PIXI, { stage });
         scene.current = made;
-        // Adaptive quality: if frames run slower than about 45fps, render at a lower internal
-        // resolution (the canvas is stretched by CSS, so layout never changes). It never goes back up,
-        // which avoids flicker. Cheap phones get a slightly softer picture and a smooth one.
+        // Adaptive quality: while frames run slower than about 45fps, step the internal resolution
+        // down (the canvas is stretched by CSS, so layout never changes). If it reaches the floor
+        // and frames are no faster than at the start, the slowness was not ours to fix (a 30fps cap
+        // in a phone's low-power mode, a busy page), so the sharp picture is restored.
         let last = 0;
-        let slow = 0;
-        let level = renderer.resolution;
+        const quality = createQuality(renderer.resolution);
         const tick = (now: number) => {
           made.frame(now);
           renderer.render(stage);
-          const dt = now - last;
+          const level = quality.frame(now - last);
           last = now;
-          if (dt > 22 && dt < 250) slow++;
-          else slow = Math.max(0, slow - 1);
-          if (slow >= 6 && level > 0.5) {
-            level = Math.max(0.5, level > 1 ? 1 : level - 0.25);
+          if (level !== renderer.resolution) {
             renderer.resolution = level;
             renderer.resize(width, height);
+            // Resizing clears the canvas. Draw again now, in the same frame, or the player would see
+            // one blank frame every time the quality changes.
+            renderer.render(stage);
             canvas.setAttribute('data-pixi-res', String(level));
-            slow = 0;
           }
           raf = requestAnimationFrame(tick);
         };
@@ -109,6 +108,53 @@ export function usePixiScene<S extends Scene>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return { scene, status, built };
+}
+
+/**
+ * The adaptive-quality rule, as a pure state machine so it can be tested without a GPU.
+ * Feed it each frame's duration in milliseconds; it returns the resolution to render at.
+ */
+export function createQuality(start: number, floor = 0.5) {
+  let level = start;
+  let slow = 0;
+  let locked = false;
+  const recent: number[] = [];
+  /** Typical frame time when the first step down was triggered. */
+  let origin: number | null = null;
+  /** Frames seen since reaching the floor, for the one-off "did any of this help?" check. */
+  let verdict: number[] | null = null;
+  const median = (a: number[]) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)]!;
+  return {
+    get level() {
+      return level;
+    },
+    frame(dt: number): number {
+      if (locked || dt <= 0 || dt > 1000) return level;
+      if (verdict) {
+        verdict.push(dt);
+        // The first frames after a resize pay for the resize itself; judge the ones after.
+        if (verdict.length >= 4 + 10) {
+          const after = median(verdict.slice(4));
+          // All the way down and frames are neither fast nor clearly faster than at the start:
+          // resolution was never the problem. Put the sharp picture back.
+          if (after > 22 && origin !== null && after > origin * 0.88) level = start;
+          locked = true;
+          verdict = null;
+        }
+        return level;
+      }
+      recent.push(dt);
+      if (recent.length > 6) recent.shift();
+      slow = dt > 22 ? slow + 1 : Math.max(0, slow - 1);
+      if (slow >= 6 && level > floor) {
+        origin ??= median(recent);
+        level = Math.max(floor, level > 1 ? 1 : level - 0.25);
+        slow = 0;
+        if (level === floor) verdict = [];
+      }
+      return level;
+    },
+  };
 }
 
 /** Symbol art as shared Pixi geometry: one parsed context per symbol per Pixi instance. */

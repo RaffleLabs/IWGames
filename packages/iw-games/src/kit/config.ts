@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { SYMBOL_IDS } from '../art/symbols';
+import { imageUrlSchema } from './contract';
 
 export const GAME_IDS = ['scratch', 'wheel', 'gems', 'slots', 'plinko', 'bingo', 'pinata', 'whack'] as const;
 export type GameId = (typeof GAME_IDS)[number];
@@ -24,7 +25,7 @@ export const gameConfigSchema = z.object({
   revealAll: z._default(z.boolean(), true),
   /** Per prize tier: a built-in symbol id and/or an operator image to use as the game symbol. */
   tierSymbols: z._default(
-    z.record(z.string(), z.object({ symbol: z.optional(z.string()), imageUrl: z.optional(z.string()) })),
+    z.record(z.string(), z.object({ symbol: z.optional(z.string()), imageUrl: z.optional(imageUrlSchema) })),
     {},
   ),
   /** Slots only: 3 or 5 reels. */

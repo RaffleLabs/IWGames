@@ -53,12 +53,17 @@ export function PinataStage({
       const colors = [hex(skin.look.c1), hex(skin.look.c2), hex(skin.look.c3), hex(skin.look.c4)];
       const cones = Number(skin.look.cones ?? 7);
 
-      const rope = new PIXI.Graphics();
+      // The rope hangs inside the swinging container, so it swings with the piñata and is never redrawn.
+      const rope = new PIXI.Graphics()
+        .moveTo(0, 0)
+        .lineTo(0, CY - 150)
+        .stroke({ width: 6, color: p.muted });
+      let drawnCracks = 0;
       const swing = new PIXI.Container();
       swing.position.set(CX, 0);
       const body = new PIXI.Container();
       body.position.set(0, CY);
-      swing.addChild(body);
+      swing.addChild(rope, body);
       // Cones with stripes and tassels, then the striped ball.
       for (let i = 0; i < cones; i++) {
         const a = (i / cones) * Math.PI * 2 - Math.PI / 2;
@@ -164,7 +169,7 @@ export function PinataStage({
         prize.position.set(CX, CY);
         prize.visible = false;
       }
-      app.stage.addChild(rope, swing, rays);
+      app.stage.addChild(swing, rays);
       if (prize) app.stage.addChild(prize);
 
       const s: PinataScene = {
@@ -185,16 +190,16 @@ export function PinataStage({
           });
           swing.rotation = angle;
           body.scale.set(1 + 0.14 * Math.max(0, squash), 1 - 0.14 * Math.max(0, squash));
-          rope
-            .clear()
-            .moveTo(CX, 0)
-            .lineTo(CX - Math.sin(angle) * (CY - 150), Math.cos(angle) * (CY - 150))
-            .stroke({ width: 6, color: p.muted });
-          cracks.clear();
-          for (let i = 0; i < Math.min(n, plan.hits - 1); i++)
-            cracks
-              .poly(crackLines[i]!, false)
-              .stroke({ width: 5, color: 0x2b1b12, cap: 'round', join: 'round' });
+          // Cracks are redrawn only when a hit lands, not every frame.
+          const shownCracks = Math.min(n, plan.hits - 1);
+          if (shownCracks !== drawnCracks) {
+            drawnCracks = shownCracks;
+            cracks.clear();
+            for (let i = 0; i < shownCracks; i++)
+              cracks
+                .poly(crackLines[i]!, false)
+                .stroke({ width: 5, color: 0x2b1b12, cap: 'round', join: 'round' });
+          }
           swing.visible = rope.visible = sinceBurst < 0;
           for (const c of chips) {
             const at = s.hitTimes[c.hit];

@@ -5,10 +5,14 @@ import { GAMES, open, play, ready, PIXI_GAMES } from './helpers';
 
 for (const game of GAMES) {
   test(`${game}: at least 45fps with the CPU throttled 4x`, async ({ page }) => {
-    await open(page, game, { force: 'win:t1', seed: 'perf' });
-    await ready(page, game);
+    // The phone is slow from the moment the page opens, not from the moment the player taps, so the
+    // throttle goes on first. The Pixi games use the idle second before the tap to settle their
+    // render quality, exactly as they would on a slow device.
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await open(page, game, { force: 'win:t1', seed: 'perf' });
+    await ready(page, game);
+    await page.waitForTimeout(1500);
     await play(page, game);
     const fps = await page.evaluate(
       () =>

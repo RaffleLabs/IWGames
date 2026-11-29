@@ -118,7 +118,7 @@ export function ScratchStage({
   };
 
   const scratchAt = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!interactive || (e.pointerType === 'mouse' && e.buttons === 0)) return;
+    if (!interactive || (e.pointerType !== 'touch' && e.buttons === 0)) return;
     const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-panel]');
     if (!target) return;
     const i = Number(target.dataset.panel);

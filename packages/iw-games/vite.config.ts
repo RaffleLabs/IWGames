@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
-const games = readdirSync(resolve(__dirname, 'src/games'));
+const games = readdirSync(resolve(import.meta.dirname, 'src/games'));
 
 export default defineConfig({
   plugins: [react()],
@@ -12,9 +12,9 @@ export default defineConfig({
     sourcemap: true,
     lib: {
       entry: {
-        index: resolve(__dirname, 'src/index.ts'),
+        index: resolve(import.meta.dirname, 'src/index.ts'),
         ...Object.fromEntries(
-          games.map((g) => [`games/${g}`, resolve(__dirname, `src/games/${g}/index.ts`)]),
+          games.map((g) => [`games/${g}`, resolve(import.meta.dirname, `src/games/${g}/index.ts`)]),
         ),
       },
       formats: ['es'],

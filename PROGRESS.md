@@ -1,5 +1,19 @@
 # Progress and morning handover
 
+## Audit update (29 November, morning)
+
+A full audit followed the overnight build: see **`AUDIT.md`**. In short:
+
+- No way was found to make any game show or report a result other than the one it was given.
+- 16 bugs were found and fixed, none affecting outcomes. The worst: a badly saved config, or a game chunk that
+  failed to download, would crash the whole page.
+- Unit tests went from 125 to 154 and browser tests from 232 to 248, including tests that read the pixels of
+  the canvas games.
+- **Correction to the table below:** the frame-rate figures there were measured on a faster machine. Re-measured
+  on a slower one, the same code missed 45fps for two games. After the audit's fixes the games measure roughly
+  42 to 60fps over repeated runs: around the budget, not safely above it. See "Frame rate" in `AUDIT.md`.
+- The work is on `build/games-v1`, still unpushed.
+
 ## Summary
 
 **All 8 games are built and meet the Definition of Done in the build sandbox.** Nothing has been pushed:

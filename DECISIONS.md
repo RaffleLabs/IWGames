@@ -70,3 +70,20 @@ Each entry is a choice made during the overnight build that you may want to reve
     overshoot, the wheel still spinning under reduced motion, a dead end with no tickets, "£0" prizes, lost
     keyboard focus between tickets, preview crashing on half-typed settings, refetching with an inline adapter.
     Not fixed, listed in `PROGRESS.md` under known issues.
+
+## Added by the audit (29 November)
+
+26. **The frame-rate test now throttles the CPU before the page loads**, not just before the tap. A slow phone
+    is slow from the start. This is a change to a test, so please check you agree with it (`e2e/perf.spec.ts`).
+    The 45fps threshold itself is unchanged and the test is still strict.
+27. **"Try again" after a failed game download reloads the page.** Browsers remember a failed import, so
+    nothing less works. Safe because the engine returns the same result for a ticket every time.
+28. **A badly set-up competition shows the game's error state** ("This game is not set up correctly") rather
+    than throwing. The platform gets no callback for this yet; an `onError` prop is recommended.
+29. **Adaptive quality restores full resolution** if stepping all the way down did not make frames faster
+    (for example a 30fps cap in a phone's low-power mode), and then stops adjusting.
+30. **Operator image addresses** must be http(s), site-relative (`/…`) or an inline `data:image`. Anything else
+    is rejected when the config or the prize tiers are parsed.
+31. **Wheel labels are cut to 8 characters** (7 plus an ellipsis) so they never run under the hub, and Plinko
+    drops its slot labels above 11 slots. Operators with long prize names should set a short `valueLabel`.
+32. **Confetti renders at one canvas pixel per CSS pixel** on every device, for speed.

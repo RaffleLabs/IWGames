@@ -200,15 +200,19 @@ for (const game of GAMES) {
         // Nothing left to press (the wheel is spinning, the ball is falling): just wait.
         if ((await page.locator('[data-iw-stage] button:enabled').count()) === 0) break;
         // Tab until focus is on an enabled control inside the stage, then press it.
-        for (let t = 0; t < 30; t++) {
-          const inStage = await page.evaluate(
-            () =>
-              !!document.activeElement?.closest('[data-iw-stage]') &&
-              !(document.activeElement as HTMLButtonElement).disabled,
-          );
-          if (inStage) break;
-          await page.keyboard.press('Tab');
+        // Stop the moment the result is showing: focus then belongs to the result card, and a
+        // stray key press here would press its button.
+        let where: 'stage' | 'elsewhere' | 'over' = 'elsewhere';
+        for (let t = 0; t < 30 && where === 'elsewhere'; t++) {
+          where = await page.evaluate(() => {
+            const state = document.querySelector('.iw-root')?.getAttribute('data-iw-state');
+            if (state === 'revealed' || state === 'summary') return 'over';
+            const el = document.activeElement as HTMLButtonElement | null;
+            return el?.closest('[data-iw-stage]') && !el.disabled ? 'stage' : 'elsewhere';
+          });
+          if (where === 'elsewhere') await page.keyboard.press('Tab');
         }
+        if (where !== 'stage') break;
         await page.keyboard.press(i % 2 ? 'Space' : 'Enter');
         if (i === 0) {
           await waitState(page, ['revealing', 'revealed'], 1500);
@@ -217,18 +221,18 @@ for (const game of GAMES) {
         await page.keyboard.press('Tab');
         await page.waitForTimeout(60);
       }
-      await expectRevealed(page, 'win:t1');
-      // The result card's button is reachable by keyboard (it takes focus when the card appears; the
-      // loop above may have tabbed past it), and Enter on it moves on.
-      for (
-        let t = 0;
-        t < 30 && !(await page.locator('[data-iw-next]').evaluate((el) => el === document.activeElement));
-        t++
-      )
-        await page.keyboard.press('Tab');
-      await expect(page.locator('[data-iw-next]')).toBeFocused();
+      await waitState(page, 'revealed');
+      // The result card's button takes focus when the card appears (the loop above may have tabbed
+      // past it), and Enter on it moves on. This has to happen within the card's 6-second
+      // auto-advance, so focus is found with as few round trips as possible.
+      const onNext = () => page.evaluate(() => document.activeElement?.hasAttribute('data-iw-next') ?? false);
+      for (let t = 0; t < 20 && !(await onNext()); t++) await page.keyboard.press('Tab');
+      expect(await onNext()).toBe(true);
       await page.keyboard.press('Enter');
       await waitState(page, 'summary');
+      const l = await log(page);
+      expect(l.completes).toEqual([{ id: 'demo-1000', outcome: 'win:t1' }]);
+      expect(l.starts).toHaveLength(1);
     });
 
     test('reduced motion: a short calm reveal with no confetti', async ({ browser }) => {

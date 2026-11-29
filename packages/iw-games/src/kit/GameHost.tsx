@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
 import { Celebration, intensityFor } from './Celebration';
-import { parseConfig } from './config';
+import { parseConfig, tryParseConfig } from './config';
 import type { Outcome, PrizeTier, TicketResult } from './contract';
 import { formatPence, normaliseTiers, outcomeKey, sameOutcome, validateResults } from './contract';
 import type { GameDefinition, GameProps, Mode, Pace, RevealRecord } from './game';
@@ -83,6 +83,8 @@ function safely(fn: () => void) {
   }
 }
 
+const NO_TIERS: PrizeTier[] = [];
+
 type Load =
   { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; results: TicketResult[] };
 
@@ -121,9 +123,21 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
   const configKey = JSON.stringify(props.config);
   const tiersKey = JSON.stringify(props.tiers);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const config = useMemo(() => parseConfig(props.config), [configKey]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const tiers = useMemo(() => normaliseTiers(props.tiers), [tiersKey]);
+  const parsedConfig = useMemo(() => tryParseConfig(props.config), [configKey]);
+  const parsedTiers = useMemo(() => {
+    try {
+      return normaliseTiers(props.tiers);
+    } catch {
+      return null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tiersKey]);
+  // A competition that is set up wrongly (bad config, no tiers, duplicate tier ids) must show the
+  // error state, not throw and take the storefront page down with it.
+  const setupOk = parsedConfig !== null && parsedTiers !== null;
+  const fallbackConfig = useMemo(() => parseConfig({ game: def.id }), [def.id]);
+  const config = parsedConfig ?? fallbackConfig;
+  const tiers = parsedTiers ?? NO_TIERS;
   // Keyed by value, so a host app that builds its theme inline does not rebuild every scene.
   const themeKey = props.theme ? props.theme.mode + JSON.stringify(props.theme.palette) : '';
   const theme = useMemo(
@@ -199,8 +213,9 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
       return null;
     }
   }, [results, def, tiers, config, skinForPlans]);
-  const load: Load =
-    loaded.status === 'ready' && !prepared
+  const load: Load = !setupOk
+    ? { status: 'error', message: 'This game is not set up correctly' }
+    : loaded.status === 'ready' && !prepared
       ? { status: 'error', message: 'The game could not be prepared' }
       : loaded;
 
@@ -294,10 +309,10 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
     if (tier) {
       const big = intensityFor(tier.rank, tiers.length) === 'big';
       sound.play(big ? 'win-big' : 'win-small');
-      sound.vibrate(big ? [60, 40, 60, 40, 140] : [50, 40, 80]);
+      if (mode !== 'preview') sound.vibrate(big ? [60, 40, 60, 40, 140] : [50, 40, 80]);
     } else sound.play('lose');
     dispatch({ type: 'done', record, rest: all ? resolveRest(s.index + 1) : null });
-  }, [ticket, plan, def, tiers, reportStart, reportComplete, sound, all, resolveRest, s.index]);
+  }, [ticket, plan, def, tiers, reportStart, reportComplete, sound, all, resolveRest, s.index, mode]);
 
   const next = useCallback(() => dispatch({ type: 'next', total: results.length }), [results.length]);
   const revealAll = useCallback(() => {
@@ -441,7 +456,7 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
         {load.status === 'error' && (
           <div className="iw-state" role="alert">
             <span>We couldn’t load your results. Your tickets are safe.</span>
-            {adapter && !props.results && (
+            {adapter && !props.results && setupOk && fetched.status === 'error' && (
               <button type="button" className="iw-btn" onClick={() => setAttempt((n) => n + 1)}>
                 Try again
               </button>
@@ -524,8 +539,8 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
             <span className="iw-title-mascot" style={{ display: 'block' }}>
               <Sym id={def.mascot} hidden />
             </span>
-            <h2>{config.title ?? def.name}</h2>
-            <p>{def.hint}</p>
+            <span className="iw-title-name">{config.title ?? def.name}</span>
+            <span className="iw-title-hint">{def.hint}</span>
             <span className="iw-skip">Tap to skip</span>
           </span>
         </button>

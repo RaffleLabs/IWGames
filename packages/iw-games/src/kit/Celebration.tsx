@@ -31,7 +31,9 @@ export function Celebration({
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Confetti is small and fast: one canvas pixel per CSS pixel is plenty, and a quarter of the work
+    // of a 2x canvas on the phones that need the help most.
+    const dpr = 1;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     canvas.width = w * dpr;

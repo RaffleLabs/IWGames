@@ -8,9 +8,11 @@ import { segmentAt } from './plan';
 import type { WheelPlan } from './plan';
 
 const css = /* css */ `
-.iw-wheel{position:absolute;inset:0;display:grid;place-items:center}
-.iw-wheel svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 18px 24px rgba(0,0,0,.45))}
-.iw-wheel-disc{transform-origin:110px 110px;transform:rotate(var(--angle,0deg));transition:transform var(--spin,0ms) cubic-bezier(.14,.62,.12,1)}
+.iw-wheel{position:absolute;inset:0}
+.iw-wheel::before{content:"";position:absolute;inset:3% 3% -3%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5) 82%,transparent)}
+.iw-wheel svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.iw-wheel-layer{pointer-events:none}
+.iw-wheel-disc{position:absolute;inset:0;will-change:transform;transform:rotate(var(--angle,0deg));transition:transform var(--spin,0ms) cubic-bezier(.14,.62,.12,1)}
 .iw-wheel-disc[data-idle="1"]{animation:iw-wheel-idle 2.4s ease-in-out infinite}
 @keyframes iw-wheel-idle{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
 .iw-root[data-iw-reduced="1"] .iw-wheel-disc,.iw-root[data-iw-pace="calm"] .iw-wheel-disc{transition:none!important;animation:none!important}
@@ -60,6 +62,11 @@ export function WheelStage({
   const n = plan.segments.length;
   const seg = 360 / n;
   const spun = steps.step >= 1;
+  // Full turns only when the spin starts at normal pace. Fixed at that moment: pressing "Reveal all"
+  // mid-spin must shorten the spin, not unwind five turns backwards.
+  const angle = useRef<number | null>(null);
+  if (spun && angle.current === null)
+    angle.current = pace === 'normal' ? plan.finalAngle : plan.finalAngle % 360;
   const spinMs = pace === 'normal' ? plan.duration : pace === 'quick' ? 150 : 0;
   const symbols = tierSymbolMap(tiers, skin, config);
   const landed = segmentAt(plan.finalAngle, n);
@@ -87,21 +94,33 @@ export function WheelStage({
       <style href="iw-wheel" precedence="iw">
         {css}
       </style>
-      <svg viewBox="0 0 220 220" aria-hidden="true">
+      <svg className="iw-wheel-layer" viewBox="0 0 220 220" aria-hidden="true">
         <circle cx={C} cy={C} r={R + 9} fill={skin.look.rim} />
         <circle cx={C} cy={C} r={R + 9} fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="1.5" />
-        <g
-          className="iw-wheel-disc"
-          data-idle={!spun && pace === 'normal' ? 1 : 0}
-          style={
-            {
-              ['--angle' as string]: spun
-                ? `${pace === 'normal' ? plan.finalAngle : plan.finalAngle % 360}deg`
-                : '0deg',
-              ['--spin' as string]: `${spinMs}ms`,
-            } as CSSProperties
-          }
-        >
+        {skin.look.bulbs === '1' &&
+          Array.from({ length: 16 }, (_, i) => (
+            <circle
+              key={i}
+              className="iw-wheel-bulb"
+              cx={pt(i * 22.5, R + 4.5).split(',')[0]}
+              cy={pt(i * 22.5, R + 4.5).split(',')[1]}
+              r="2.6"
+              fill="var(--iw-glow)"
+            />
+          ))}
+      </svg>
+      {/* The disc is its own element so the spin is a compositor-only transform: nothing is repainted. */}
+      <div
+        className="iw-wheel-disc"
+        data-idle={!spun && pace === 'normal' ? 1 : 0}
+        style={
+          {
+            ['--angle' as string]: spun ? `${angle.current}deg` : '0deg',
+            ['--spin' as string]: `${spinMs}ms`,
+          } as CSSProperties
+        }
+      >
+        <svg viewBox="0 0 220 220" aria-hidden="true">
           {plan.segments.map((s, i) => {
             const isTier = 'tier' in s;
             const isTop = isTier && s.tier === top;
@@ -109,7 +128,8 @@ export function WheelStage({
             const ink = isTop ? 'var(--iw-on-gold)' : isTier ? skin.look.prizeInk : skin.look.missInk;
             const tier = isTier ? tiers.find((t) => t.id === s.tier) : undefined;
             const full = tier ? (tier.valueLabel ?? tier.name) : 'No win';
-            const label = full.length > 11 ? full.slice(0, 10) + '…' : full;
+            // Labels run from the rim towards the hub, so they are kept short enough never to reach it.
+            const label = full.length > 8 ? full.slice(0, 7).trimEnd() + '…' : full;
             const mid = (i + 0.5) * seg;
             const image = tier ? config.tierSymbols[tier.id]?.imageUrl : undefined;
             return (
@@ -153,7 +173,7 @@ export function WheelStage({
                     ))}
                   <text
                     className="iw-wheel-label"
-                    fontSize={label.length > 9 ? 5 : label.length > 7 ? 6.8 : 8.5}
+                    fontSize={label.length > 6 ? 6.2 : 8.5}
                     x={C}
                     y={C}
                     fill={ink}
@@ -168,18 +188,9 @@ export function WheelStage({
               </g>
             );
           })}
-        </g>
-        {skin.look.bulbs === '1' &&
-          Array.from({ length: 16 }, (_, i) => (
-            <circle
-              key={i}
-              className="iw-wheel-bulb"
-              cx={pt(i * 22.5, R + 4.5).split(',')[0]}
-              cy={pt(i * 22.5, R + 4.5).split(',')[1]}
-              r="2.6"
-              fill="var(--iw-glow)"
-            />
-          ))}
+        </svg>
+      </div>
+      <svg className="iw-wheel-layer" viewBox="0 0 220 220" aria-hidden="true">
         <g className="iw-wheel-pointer">
           <path
             d={`M${C - 11},2 L${C + 11},2 L${C},30 Z`}

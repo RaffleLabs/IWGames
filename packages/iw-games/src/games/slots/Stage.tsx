@@ -77,11 +77,24 @@ export function SlotsStage({
           base: icons[PAYLINE]!.scale.x,
         };
       });
-      const windowCut = (g: import('pixi.js').Graphics) => g.roundRect(40, TOP, W - 80, CELL * 3, 14).cut();
+      // The cabinet is three nested rings, each cut out where the next begins, so no pixel is painted
+      // more than once. (Stacking three filled panels would triple the fill work on a weak GPU.)
       app.stage.addChild(
-        windowCut(new PIXI.Graphics().roundRect(0, 0, W, H, 36).fill(p.highlightDeep)),
-        windowCut(new PIXI.Graphics().roundRect(6, 4, W - 12, H - 12, 32).fill(p.highlight)),
-        windowCut(new PIXI.Graphics().roundRect(30, TOP - 10, W - 60, CELL * 3 + 20, 22).fill(trim)),
+        new PIXI.Graphics()
+          .roundRect(0, 0, W, H, 36)
+          .fill(p.highlightDeep)
+          .roundRect(6, 4, W - 12, H - 12, 32)
+          .cut(),
+        new PIXI.Graphics()
+          .roundRect(6, 4, W - 12, H - 12, 32)
+          .fill(p.highlight)
+          .roundRect(30, TOP - 10, W - 60, CELL * 3 + 20, 22)
+          .cut(),
+        new PIXI.Graphics()
+          .roundRect(30, TOP - 10, W - 60, CELL * 3 + 20, 22)
+          .fill(trim)
+          .roundRect(40, TOP, W - 80, CELL * 3, 14)
+          .cut(),
       );
       // Payline markers and the win bar.
       const y = TOP + CELL * 1.5;

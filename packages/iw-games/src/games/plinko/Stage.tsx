@@ -218,7 +218,10 @@ export function PlinkoStage({
             const tier = 'tier' in sl ? tiers.find((t) => t.id === sl.tier) : undefined;
             return (
               <span key={i} data-top={tier && tier.id === tiers[0]!.id ? 1 : 0}>
-                {tier ? (tier.valueLabel ?? (tier.name.length <= 6 ? tier.name : '')) : ''}
+                {/* With many slots there is no room for words: the symbols carry it. */}
+                {tier && plan.slots.length <= 11
+                  ? (tier.valueLabel ?? (tier.name.length <= 6 ? tier.name : ''))
+                  : ''}
               </span>
             );
           })}
