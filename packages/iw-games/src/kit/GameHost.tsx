@@ -1,0 +1,501 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import type { CSSProperties } from 'react';
+import { Celebration, intensityFor } from './Celebration';
+import { parseConfig } from './config';
+import type { Outcome, PrizeTier, TicketResult } from './contract';
+import { formatPence, normaliseTiers, outcomeKey, validateResults } from './contract';
+import type { GameDefinition, GameProps, Mode, Pace, RevealRecord } from './game';
+import { pickSkin } from './game';
+import { SoundManager } from './sound';
+import type { SoundName } from './sound';
+import { kitCss } from './styles';
+import { Icon, Sym } from './Sym';
+import { buildTheme } from './theme';
+
+type Phase = 'title' | 'play' | 'result' | 'summary';
+type State = {
+  phase: Phase;
+  index: number;
+  reveals: RevealRecord[];
+  started: boolean;
+  all: boolean;
+  loop: number;
+};
+type Action =
+  | { type: 'skipTitle' }
+  | { type: 'start' }
+  | { type: 'done'; record: RevealRecord; rest: RevealRecord[] | null }
+  | { type: 'next'; total: number }
+  | { type: 'all'; rest: RevealRecord[] | null }
+  | { type: 'restart'; phase: Phase };
+
+/** Every transition is guarded by the current phase, so a double tap can never skip or double-count. */
+function reducer(s: State, a: Action): State {
+  switch (a.type) {
+    case 'skipTitle':
+      return s.phase === 'title' ? { ...s, phase: 'play' } : s;
+    case 'start':
+      return s.phase === 'play' && !s.started ? { ...s, started: true } : s;
+    case 'done': {
+      if (s.phase !== 'play' || s.reveals.some((r) => r.ticket.ticketId === a.record.ticket.ticketId))
+        return s;
+      const reveals = [...s.reveals, a.record];
+      return a.rest
+        ? { ...s, reveals: [...reveals, ...a.rest], phase: 'summary' }
+        : { ...s, reveals, phase: 'result' };
+    }
+    case 'next':
+      if (s.phase !== 'result') return s;
+      return s.index + 1 >= a.total
+        ? { ...s, phase: 'summary' }
+        : { ...s, phase: 'play', index: s.index + 1, started: false };
+    case 'all':
+      if (s.phase === 'result' && a.rest)
+        return { ...s, all: true, reveals: [...s.reveals, ...a.rest], phase: 'summary' };
+      return s.phase === 'play' ? { ...s, all: true } : s;
+    case 'restart':
+      return { phase: a.phase, index: 0, reveals: [], started: false, all: false, loop: s.loop + 1 };
+  }
+}
+
+const subscribeMotion = (cb: () => void) => {
+  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+};
+export function useReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeMotion,
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    () => false,
+  );
+}
+
+type Load =
+  { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; results: TicketResult[] };
+
+function prizeText(o: Outcome, tiers: readonly PrizeTier[]): string {
+  if (o.kind === 'lose') return '';
+  const t = tiers.find((x) => x.id === o.prizeTierId);
+  return t ? (t.valueLabel && !t.name.includes(t.valueLabel) ? `${t.name} (${t.valueLabel})` : t.name) : '';
+}
+
+export function winTotal(
+  reveals: readonly RevealRecord[],
+  tiers: readonly PrizeTier[],
+): { count: number; label: string } {
+  const won = reveals.flatMap((r) =>
+    r.displayed.kind === 'win'
+      ? [tiers.find((t) => t.id === (r.displayed as { prizeTierId: string }).prizeTierId)]
+      : [],
+  );
+  const count = won.length;
+  if (count > 0 && won.every((t) => t?.valuePence !== undefined)) {
+    return { count, label: formatPence(won.reduce((s, t) => s + (t?.valuePence ?? 0), 0)) };
+  }
+  return { count, label: `${count} ${count === 1 ? 'win' : 'wins'}` };
+}
+
+export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
+  const { def, adapter } = props;
+  const mode: Mode = props.mode ?? 'play';
+  const configKey = JSON.stringify(props.config);
+  const tiersKey = JSON.stringify(props.tiers);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const config = useMemo(() => parseConfig(props.config), [configKey]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tiers = useMemo(() => normaliseTiers(props.tiers), [tiersKey]);
+  const theme = useMemo(
+    () => props.theme ?? buildTheme(config.brandColor, config.colorMode),
+    [props.theme, config],
+  );
+  const skin = pickSkin(def.skins, config.skin);
+  const reduced = useReducedMotion();
+
+  /* ---- results: given, or fetched before the game can start ---- */
+  const [attempt, setAttempt] = useState(0);
+  const [fetched, setFetched] = useState<Load>({ status: 'loading' });
+  const idsKey = (props.ticketIds ?? []).join('\u0000');
+  useEffect(() => {
+    if (props.results || !adapter) return;
+    let live = true;
+    setFetched({ status: 'loading' });
+    adapter
+      .getResults(idsKey ? idsKey.split('\u0000') : [])
+      .then((r) => {
+        if (!live) return;
+        const results = validateResults(r, tiers);
+        const ids = idsKey ? idsKey.split('\u0000') : [];
+        // Exactly the tickets asked for, in order: nothing skipped, nothing extra.
+        if (results.length !== ids.length || results.some((x, i) => x.ticketId !== ids[i])) {
+          throw new Error('The results did not match the tickets requested');
+        }
+        setFetched({ status: 'ready', results });
+      })
+      .catch(
+        (e: unknown) =>
+          live &&
+          setFetched({ status: 'error', message: e instanceof Error ? e.message : 'Could not load results' }),
+      );
+    return () => {
+      live = false;
+    };
+  }, [adapter, idsKey, attempt, props.results, tiers]);
+
+  const resultsKey = props.results ? JSON.stringify(props.results) : '';
+  const load: Load = useMemo(() => {
+    if (!props.results) return adapter ? fetched : { status: 'error', message: 'No results were provided' };
+    try {
+      return { status: 'ready', results: validateResults(props.results, tiers) };
+    } catch (e) {
+      return { status: 'error', message: e instanceof Error ? e.message : 'Invalid results' };
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultsKey, fetched, adapter, tiers]);
+  const results = useMemo(() => (load.status === 'ready' ? load.results : []), [load]);
+
+  const firstPhase: Phase = config.titleScreen && (mode === 'play' || mode === 'preview') ? 'title' : 'play';
+  const [s, dispatch] = useReducer(reducer, {
+    phase: firstPhase,
+    index: 0,
+    reveals: [],
+    started: false,
+    all: false,
+    loop: 0,
+  });
+  const ticket = results[Math.min(s.index, results.length - 1)];
+
+  const planFor = useCallback(
+    (result: TicketResult) => def.plan({ result, tiers, config, skin }),
+    [def, tiers, config, skin],
+  );
+  const plan = useMemo(() => (ticket ? planFor(ticket) : null), [ticket, planFor]);
+
+  /* ---- sound ---- */
+  const soundRef = useRef<SoundManager | null>(null);
+  if (!soundRef.current) soundRef.current = new SoundManager();
+  const sound = soundRef.current;
+  sound.enabled = config.sound;
+  const [muted, setMuted] = useState(false);
+  useEffect(() => setMuted(sound.muted), [sound]);
+  useEffect(() => () => sound.dispose(), [sound]);
+  const sfx = useCallback((name: SoundName) => sound.play(name), [sound]);
+  const unlock = useCallback(() => {
+    sound.unlock();
+    if (config.music && mode !== 'preview') sound.startMusic();
+  }, [sound, config.music, mode]);
+  useEffect(() => {
+    const onVis = () => document.hidden && sound.stopMusic();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [sound]);
+
+  /* ---- reveal bookkeeping: each ticket is reported exactly once ---- */
+  const cb = useRef(props);
+  cb.current = props;
+  const reported = useRef({ started: new Set<string>(), completed: new Set<string>(), all: false });
+  const reportStart = useCallback((id: string) => {
+    if (reported.current.started.has(id)) return;
+    reported.current.started.add(id);
+    cb.current.onRevealStart?.(id);
+  }, []);
+  const reportComplete = useCallback(
+    (record: RevealRecord) => {
+      const id = record.ticket.ticketId;
+      if (reported.current.completed.has(id)) return;
+      reported.current.completed.add(id);
+      if (mode === 'play' || mode === 'revealAll')
+        void cb.current.adapter?.markRevealed(id).catch(() => undefined);
+      cb.current.onRevealComplete?.(id, record.displayed);
+    },
+    [mode],
+  );
+  /** Resolves every ticket after `from` straight from its plan (the "Reveal all" fast path). */
+  const resolveRest = useCallback(
+    (from: number): RevealRecord[] =>
+      results.slice(from).map((t) => {
+        const record = { ticket: t, displayed: def.read(planFor(t), tiers) };
+        reportStart(t.ticketId);
+        reportComplete(record);
+        return record;
+      }),
+    [results, def, planFor, tiers, reportStart, reportComplete],
+  );
+
+  const all = s.all || mode === 'revealAll';
+  const onStart = useCallback(() => {
+    if (!ticket) return;
+    reportStart(ticket.ticketId);
+    dispatch({ type: 'start' });
+  }, [ticket, reportStart]);
+  const onDone = useCallback(() => {
+    if (!ticket || !plan) return;
+    const record = { ticket, displayed: def.read(plan, tiers) };
+    reportStart(ticket.ticketId);
+    reportComplete(record);
+    const tier =
+      record.displayed.kind === 'win'
+        ? tiers.find((t) => t.id === (record.displayed as { prizeTierId: string }).prizeTierId)
+        : undefined;
+    if (tier) {
+      const big = intensityFor(tier.rank, tiers.length) === 'big';
+      sound.play(big ? 'win-big' : 'win-small');
+      sound.vibrate(big ? [60, 40, 60, 40, 140] : [50, 40, 80]);
+    } else sound.play('lose');
+    dispatch({ type: 'done', record, rest: all ? resolveRest(s.index + 1) : null });
+  }, [ticket, plan, def, tiers, reportStart, reportComplete, sound, all, resolveRest, s.index]);
+
+  const next = useCallback(() => dispatch({ type: 'next', total: results.length }), [results.length]);
+  const revealAll = useCallback(() => {
+    sound.play('tap');
+    dispatch({ type: 'all', rest: s.phase === 'result' ? resolveRest(s.index + 1) : null });
+  }, [s.phase, s.index, resolveRest, sound]);
+
+  // Title: skips itself.
+  useEffect(() => {
+    if (s.phase !== 'title' || load.status !== 'ready') return;
+    const t = setTimeout(() => dispatch({ type: 'skipTitle' }), mode === 'preview' ? 1400 : 2600);
+    return () => clearTimeout(t);
+  }, [s.phase, load.status, mode, s.loop]);
+  // Result: moves on by itself (quickly when nobody is playing, slowly when someone is).
+  useEffect(() => {
+    if (s.phase !== 'result') return;
+    const t = setTimeout(next, mode === 'play' ? 6000 : 1700);
+    return () => clearTimeout(t);
+  }, [s.phase, s.index, mode, next]);
+  // Summary: tell the host app once; the preview loops.
+  useEffect(() => {
+    if (s.phase !== 'summary') return;
+    if (!reported.current.all) {
+      reported.current.all = true;
+      cb.current.onAllComplete?.(s.reveals);
+    }
+    if (mode !== 'preview') return;
+    const t = setTimeout(() => {
+      reported.current = { started: new Set(), completed: new Set(), all: false };
+      dispatch({ type: 'restart', phase: firstPhase });
+    }, 2600);
+    return () => clearTimeout(t);
+  }, [s.phase, s.reveals, mode, firstPhase]);
+
+  const nextRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (s.phase === 'result' && mode === 'play') nextRef.current?.focus({ preventScroll: true });
+  }, [s.phase, s.index, mode]);
+
+  /* ---- render ---- */
+  const pace: Pace = all ? 'quick' : reduced ? 'calm' : 'normal';
+  const last = s.reveals[s.reveals.length - 1];
+  const shown = s.phase === 'result' ? last : undefined;
+  const shownTier =
+    shown?.displayed.kind === 'win'
+      ? tiers.find((t) => t.id === (shown.displayed as { prizeTierId: string }).prizeTierId)
+      : undefined;
+  const total = winTotal(s.reveals, tiers);
+  const state =
+    load.status !== 'ready'
+      ? load.status
+      : s.phase === 'play'
+        ? s.started
+          ? 'revealing'
+          : 'ready'
+        : s.phase === 'result'
+          ? 'revealed'
+          : s.phase;
+  const outcomeAttr =
+    s.phase === 'result' || s.phase === 'summary'
+      ? last
+        ? outcomeKey(last.displayed)
+        : undefined
+      : undefined;
+  const announce = shown
+    ? `Ticket ${shown.ticket.ticketNumber}: ${shown.displayed.kind === 'win' ? `${config.winHeading} ${prizeText(shown.displayed, tiers)}` : config.loseHeading}`
+    : s.phase === 'summary'
+      ? `All tickets revealed. ${total.count === 0 ? 'No wins.' : `You won ${total.label}.`}`
+      : '';
+  const Stage = def.Stage;
+
+  return (
+    <div
+      className={`iw-root${props.className ? ' ' + props.className : ''}`}
+      style={theme.cssVars as CSSProperties}
+      data-iw-game={def.id}
+      data-iw-skin={skin.id}
+      data-iw-mode={mode}
+      data-iw-pace={pace}
+      data-iw-theme={theme.mode}
+      data-iw-state={state}
+      data-iw-outcome={outcomeAttr}
+      data-iw-ticket={ticket?.ticketId}
+      data-iw-outcomes={s.reveals.map((r) => outcomeKey(r.displayed)).join(',')}
+      onPointerDownCapture={unlock}
+      onKeyDownCapture={unlock}
+    >
+      <style href="iw-kit" precedence="iw">
+        {kitCss}
+      </style>
+      <div className="iw-bar">
+        <span className="iw-pill" data-iw-progress>
+          Ticket <b>{results.length ? Math.min(s.index + 1, results.length) : 0}</b> / {results.length}
+        </span>
+        <span className="iw-pill" data-iw-total key={total.count} data-bump={total.count > 0 ? 1 : 0}>
+          <Icon name="trophy" />{' '}
+          <span>
+            Won <b>{total.count === 0 ? '0' : total.label}</b>
+          </span>
+        </span>
+        <span className="iw-spacer" />
+        {config.sound && (
+          <button
+            type="button"
+            className="iw-icon-btn"
+            aria-pressed={!muted}
+            aria-label={muted ? 'Sound off. Turn sound on' : 'Sound on. Turn sound off'}
+            data-iw-sound={muted ? 'off' : 'on'}
+            onClick={() => {
+              sound.setMuted(!muted);
+              setMuted(!muted);
+              sound.play('tap');
+            }}
+          >
+            <Icon name={muted ? 'soundOff' : 'soundOn'} />
+          </button>
+        )}
+      </div>
+
+      <div className="iw-stagewrap">
+        {load.status === 'loading' && (
+          <div className="iw-state" role="status">
+            <div className="iw-spinner" />
+            Loading your tickets…
+          </div>
+        )}
+        {load.status === 'error' && (
+          <div className="iw-state" role="alert">
+            <span>We couldn’t load your results. Your tickets are safe.</span>
+            {adapter && !props.results && (
+              <button type="button" className="iw-btn" onClick={() => setAttempt((n) => n + 1)}>
+                Try again
+              </button>
+            )}
+          </div>
+        )}
+        {load.status === 'ready' && plan && ticket && s.phase !== 'summary' && s.phase !== 'title' && (
+          <div className="iw-fit" data-iw-stage style={{ ['--iw-ar' as string]: def.aspect }}>
+            <Stage
+              key={`${ticket.ticketId}:${s.loop}`}
+              plan={plan}
+              tiers={tiers}
+              config={config}
+              skin={skin}
+              theme={theme}
+              interactive={mode === 'play' && !s.all && s.phase === 'play'}
+              pace={pace}
+              sfx={sfx}
+              onStart={onStart}
+              onDone={onDone}
+            />
+          </div>
+        )}
+        {shown && shownTier && pace !== 'calm' && (
+          <Celebration
+            key={shown.ticket.ticketId}
+            seed={shown.ticket.ticketId}
+            intensity={intensityFor(shownTier.rank, tiers.length)}
+            palette={theme.palette}
+          />
+        )}
+        {shown && (
+          <div className="iw-result" data-win={shown.displayed.kind === 'win' ? 1 : 0} data-iw-result>
+            <span className="iw-badge">
+              {shownTier?.imageUrl ? (
+                <img src={shownTier.imageUrl} alt="" />
+              ) : (
+                <Icon name={shownTier ? 'trophy' : 'miss'} />
+              )}
+            </span>
+            <span className="iw-result-text">
+              <strong>{shownTier ? config.winHeading : config.loseHeading}</strong>
+              <span>{shownTier ? prizeText(shown.displayed, tiers) : config.loseBody}</span>
+            </span>
+            <button ref={nextRef} type="button" className="iw-btn" onClick={next} data-iw-next>
+              {s.index + 1 >= results.length ? (results.length > 1 ? 'Summary' : 'Done') : 'Next'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="iw-foot">
+        <span className="iw-hint">{s.phase === 'play' && mode === 'play' && !s.all ? def.hint : ' '}</span>
+        {config.revealAll &&
+          mode === 'play' &&
+          (s.phase === 'play' || s.phase === 'result') &&
+          !s.all &&
+          load.status === 'ready' && (
+            <button type="button" className="iw-btn" data-kind="ghost" onClick={revealAll} data-iw-reveal-all>
+              Reveal all
+            </button>
+          )}
+      </div>
+
+      {load.status === 'ready' && s.phase === 'title' && (
+        <button
+          type="button"
+          className="iw-overlay iw-title"
+          onClick={() => dispatch({ type: 'skipTitle' })}
+          data-iw-title
+        >
+          <span>
+            <span className="iw-title-mascot" style={{ display: 'block' }}>
+              <Sym id={def.mascot} hidden />
+            </span>
+            <h2>{config.title ?? def.name}</h2>
+            <p>{def.hint}</p>
+            <span className="iw-skip">Tap to skip</span>
+          </span>
+        </button>
+      )}
+
+      {s.phase === 'summary' && (
+        <div className="iw-summary" data-iw-summary>
+          <div>
+            <h2>{total.count > 0 ? config.winHeading : config.loseHeading}</h2>
+            <p>
+              {results.length} {results.length === 1 ? 'ticket' : 'tickets'} ·{' '}
+              {total.count === 0 ? 'no wins' : `won ${total.label}`}
+            </p>
+          </div>
+          <ul className="iw-list" tabIndex={0} aria-label="Your tickets">
+            {s.reveals.map((r, i) => (
+              <li
+                key={r.ticket.ticketId}
+                data-win={r.displayed.kind === 'win' ? 1 : 0}
+                style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}
+              >
+                <span className="iw-no">#{r.ticket.ticketNumber}</span>
+                <span className="iw-what">
+                  {r.displayed.kind === 'win' ? prizeText(r.displayed, tiers) : 'No win'}
+                </span>
+                <Icon name={r.displayed.kind === 'win' ? 'trophy' : 'miss'} />
+                <span className="iw-sr">{r.displayed.kind === 'win' ? 'Won' : 'Lost'}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="iw-sr" aria-live="polite" role="status" data-iw-live>
+        {announce}
+      </div>
+    </div>
+  );
+}
+
+/** Wraps a game definition as the public component: `<ScratchCard results tiers config mode … />`. */
+export function createGame<P>(def: GameDefinition<P>) {
+  function Game(props: GameProps) {
+    return <GameHost def={def} {...props} />;
+  }
+  Game.displayName = def.name.replace(/\W/g, '');
+  Game.definition = def;
+  return Game;
+}
