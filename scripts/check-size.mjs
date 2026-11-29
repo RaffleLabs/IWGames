@@ -32,24 +32,24 @@ row(
 for (const file of js(join(dist, 'games')))
   row('game: ' + file.split('/').pop().replace('.js', ''), gz(file), 60);
 
-const pixiGames = ['slots', 'plinko', 'pinata', 'whack'];
+// Pixi may only be reached through the pixi-lib chunk, and that chunk only through import().
 for (const file of [...kitFiles, ...js(join(dist, 'games'))]) {
   const code = readFileSync(file, 'utf8');
   const name = file.replace(dist, '');
-  if (/from\s*["']pixi\.js["']/.test(code)) {
+  const isPixiLib = /pixi-lib/.test(name);
+  if (!isPixiLib && /from\s*["']pixi\.js/.test(code)) {
     failed = true;
     console.log(`FAIL ${name} imports pixi.js statically`);
   }
-  if (/@pixi\/|class Application|WebGLRenderer/.test(code)) {
+  if (/from\s*["'][^"']*pixi-lib[^"']*["']/.test(code)) {
+    failed = true;
+    console.log(`FAIL ${name} imports the Pixi chunk statically (it must be import()ed on demand)`);
+  }
+  if (/class WebGLRenderer|class GraphicsContext/.test(code)) {
     failed = true;
     console.log(`FAIL ${name} has Pixi bundled into it`);
   }
-  const dynamic = /import\(["']pixi\.js["']\)/.test(code);
-  if (dynamic) console.log(`     ${name} loads pixi.js on demand`);
-  if (name.startsWith('games/') && !pixiGames.some((g) => name.includes(g)) && dynamic) {
-    failed = true;
-    console.log(`FAIL ${name} is not a Pixi game but loads Pixi`);
-  }
+  if (/import\(["'][^"']*pixi-lib/.test(code)) console.log(`     ${name} loads Pixi on demand`);
 }
 if (failed) process.exit(1);
 console.log('All bundle budgets met.');

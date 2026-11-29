@@ -17,7 +17,7 @@ const H = 600;
 const hex = (c: string | undefined) => parseInt((c ?? '#ffffff').slice(1), 16);
 const holeX = (i: number) => 110 + (i % 3) * 190;
 const holeY = (i: number) => 250 + Math.floor(i / 3) * 150;
-const RISE = 140;
+const RISE = 170;
 
 type Whack = { hole: number; at: number };
 type WhackScene = Scene & { startAt: number | null; whacks: Whack[]; instant: boolean };
@@ -57,23 +57,17 @@ export function WhackStage({
       const look = skin.look;
       app.stage.addChild(
         new PIXI.Graphics()
-          .roundRect(6, 6, W - 12, H - 12, 40)
-          .fill(hex(look.groundDark))
-          .roundRect(6, 6, W - 12, H - 26, 40)
-          .fill(hex(look.ground)),
+          .rect(0, 0, W, H)
+          .fill(hex(look.ground))
+          .rect(0, 0, W, 150)
+          .fill(hex(look.groundDark)),
       );
       const critters = Array.from({ length: HOLES }, (_, i) => {
         const x = holeX(i);
         const y = holeY(i);
         app.stage.addChild(new PIXI.Graphics().ellipse(x, y, 78, 30).fill(hex(look.hole)));
-        const mask = new PIXI.Graphics()
-          .rect(x - 100, y - 340, 200, 340)
-          .fill(0xffffff)
-          .ellipse(x, y, 78, 30)
-          .fill(0xffffff);
         const c = new PIXI.Container();
         c.position.set(x, y + RISE);
-        c.mask = mask;
         const g = new PIXI.Graphics()
           .roundRect(-52, -78, 104, 170, 50)
           .fill(hex(look.body))
@@ -136,7 +130,12 @@ export function WhackStage({
           stars.star(Math.cos(k * 1.26) * 60, -70 + Math.sin(k * 1.26) * 44, 5, 12, 5).fill(p.gold);
         stars.position.set(x, y);
         stars.visible = false;
-        app.stage.addChild(mask, c, stars);
+        // Ground drawn over the part of the critter below the hole's front edge (cheaper than clipping).
+        const cover: number[] = [x - 100, y];
+        for (let k = 0; k <= 12; k++)
+          cover.push(x - 78 * Math.cos((k / 12) * Math.PI), y + 30 * Math.sin((k / 12) * Math.PI));
+        cover.push(x + 100, y, x + 100, y + 190, x - 100, y + 190);
+        app.stage.addChild(c, new PIXI.Graphics().poly(cover).fill(hex(look.ground)), stars);
         c.addChild(sign);
         return { c, g, sign, stars, x, y };
       });
@@ -203,7 +202,11 @@ export function WhackStage({
       <style href="iw-pixi" precedence="iw">
         {pixiCss + css}
       </style>
-      <div ref={host} className="iw-pixi-canvas" style={{ aspectRatio: `${W} / ${H}` }}>
+      <div
+        ref={host}
+        className="iw-pixi-canvas"
+        style={{ aspectRatio: `${W} / ${H}`, borderRadius: '7%', overflow: 'hidden' }}
+      >
         {status === 'failed' && <div className="iw-pixi-fallback">{steps.done ? sign : 'Round ready'}</div>}
         <div className="iw-whack-holes">
           {Array.from({ length: HOLES }, (_, i) => (

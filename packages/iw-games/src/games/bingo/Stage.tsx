@@ -110,6 +110,7 @@ export function BingoStage({
           <div
             key={i}
             className="iw-bingo-cell"
+            role="img"
             data-cell={i}
             data-marked={marked[i] ? 1 : 0}
             data-line={lineCells.includes(i) ? 1 : 0}

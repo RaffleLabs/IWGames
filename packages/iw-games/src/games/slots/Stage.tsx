@@ -51,29 +51,20 @@ export function SlotsStage({
       const trim = p[(skin.look.trim as 'gold' | 'glow' | 'highlight') ?? 'gold'];
       const n = plan.reels;
       const reelW = (W - 80) / n;
-      const frame = new PIXI.Graphics()
-        .roundRect(8, 8, W - 16, H - 16, 36)
-        .fill(p.highlightDeep)
-        .roundRect(14, 12, W - 28, H - 28, 32)
-        .fill(p.highlight)
-        .roundRect(30, TOP - 10, W - 60, CELL * 3 + 20, 22)
-        .fill(trim)
-        .roundRect(40, TOP, W - 80, CELL * 3, 14)
-        .fill(skin.look.reel!);
-      app.stage.addChild(frame);
+      // Reel background first, then the reels, then the cabinet on top with a window cut out of it.
+      // Covering the overflow with the cabinet is much cheaper than clipping each reel.
+      app.stage.addChild(new PIXI.Graphics().rect(40, TOP, W - 80, CELL * 3).fill(skin.look.reel!));
       const reels = plan.window.map((window, i) => {
         const cells = [...window, ...plan.strips[i]!, ...plan.start[i]!];
         const box = new PIXI.Container();
         box.x = 40 + i * reelW;
-        const mask = new PIXI.Graphics().rect(40 + i * reelW, TOP, reelW, CELL * 3).fill(0xffffff);
-        box.mask = mask;
         const icons = cells.map((cell, k) => {
           const g = sym(cellSymbol(cell, tiers, skin, config), Math.min(reelW, CELL) * 0.74);
           g.position.set(reelW / 2, k * CELL + CELL / 2);
           box.addChild(g);
           return g;
         });
-        app.stage.addChild(mask, box);
+        app.stage.addChild(box);
         if (i > 0)
           app.stage.addChild(
             new PIXI.Graphics().rect(40 + i * reelW - 2, TOP, 4, CELL * 3).fill(skin.look.divider!),
@@ -86,6 +77,12 @@ export function SlotsStage({
           base: icons[PAYLINE]!.scale.x,
         };
       });
+      const windowCut = (g: import('pixi.js').Graphics) => g.roundRect(40, TOP, W - 80, CELL * 3, 14).cut();
+      app.stage.addChild(
+        windowCut(new PIXI.Graphics().roundRect(0, 0, W, H, 36).fill(p.highlightDeep)),
+        windowCut(new PIXI.Graphics().roundRect(6, 4, W - 12, H - 12, 32).fill(p.highlight)),
+        windowCut(new PIXI.Graphics().roundRect(30, TOP - 10, W - 60, CELL * 3 + 20, 22).fill(trim)),
+      );
       // Payline markers and the win bar.
       const y = TOP + CELL * 1.5;
       const marks = new PIXI.Graphics()
@@ -110,7 +107,7 @@ export function SlotsStage({
             reel.box.y = TOP - (1 - eased) * reel.travel;
             for (let k = 0; k < reel.icons.length; k++) {
               const yy = reel.box.y + k * CELL;
-              reel.icons[k]!.visible = yy > TOP - CELL * 1.5 && yy < TOP + CELL * 3.5;
+              reel.icons[k]!.visible = yy > TOP - CELL && yy < TOP + CELL * 3;
             }
             if (t >= 1 && !reel.stopped && s.spinAt !== null) {
               reel.stopped = true;
@@ -119,7 +116,7 @@ export function SlotsStage({
             const pulse = s.done && isWin && !s.instant ? 1 + 0.08 * Math.sin(now / 110 + i) : 1;
             reel.icons[PAYLINE]!.scale.set(reel.base * pulse);
           });
-          bar.alpha = s.done && isWin ? 0.65 + 0.35 * Math.sin(now / 160) : 0;
+          bar.alpha = s.done && isWin ? (s.instant ? 1 : 0.65 + 0.35 * Math.sin(now / 160)) : 0;
         },
       };
       return s;

@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { symbolSvg } from '../art/symbols';
 
-export type Pixi = typeof import('pixi.js');
-export type PixiApp = import('pixi.js').Application;
+export type Pixi = typeof import('./pixi-lib');
+/** What a scene is handed: a root container to add things to. */
+export type PixiApp = { stage: import('pixi.js').Container };
 
 /** A scene built by a game. `frame` is called every tick with wall-clock milliseconds. */
 export type Scene = { frame: (now: number) => void; destroy?: () => void };
@@ -11,12 +12,12 @@ export type Scene = { frame: (now: number) => void; destroy?: () => void };
 let pixiPromise: Promise<Pixi> | null = null;
 /** PixiJS is only ever loaded here, on demand, in the browser. It becomes its own shared chunk. */
 export function loadPixi(): Promise<Pixi> {
-  pixiPromise ??= import('pixi.js');
+  pixiPromise ??= import('./pixi-lib');
   return pixiPromise;
 }
 
 /**
- * Mounts a Pixi canvas of a fixed logical size into `hostRef` and hands the app to `build`.
+ * Mounts a Pixi canvas of a fixed logical size into `hostRef` and hands a stage to `build`.
  * The reveal never depends on this succeeding: step logic and the result card live outside Pixi,
  * so if WebGL is missing the player still gets their result (`failed` lets the stage say so).
  */
@@ -31,34 +32,63 @@ export function usePixiScene<S extends Scene>(
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   useEffect(() => {
     let cancelled = false;
-    let app: PixiApp | null = null;
-    let made: S | null = null;
+    let raf = 0;
+    let cleanup = () => {};
     void (async () => {
       try {
         const PIXI = await loadPixi();
         if (cancelled) return;
-        const a = new PIXI.Application();
-        await a.init({
+        const renderer = new PIXI.WebGLRenderer();
+        await renderer.init({
           width,
           height,
           backgroundAlpha: 0,
-          antialias: true,
+          // Multisampling is costly on weak GPUs and adds little on a high-density screen.
+          antialias: (window.devicePixelRatio || 1) < 2,
           resolution: Math.min(window.devicePixelRatio || 1, 2),
           autoDensity: false,
-          preference: 'webgl',
+          // Only the pieces imported in pixi-lib.ts are used; do not fetch Pixi's optional extension bundles.
+          skipExtensionImports: true,
         });
-        if (cancelled || !hostRef.current) {
-          a.destroy(true, { children: true });
-          return;
-        }
-        app = a;
-        a.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
-        a.canvas.setAttribute('aria-hidden', 'true');
-        hostRef.current.prepend(a.canvas);
-        made = build(PIXI, a);
+        const stage = new PIXI.Container();
+        cleanup = () => {
+          cancelAnimationFrame(raf);
+          scene.current?.destroy?.();
+          scene.current = null;
+          renderer.canvas.remove();
+          stage.destroy({ children: true });
+          renderer.destroy();
+        };
+        if (cancelled || !hostRef.current) return cleanup();
+        const canvas = renderer.canvas as HTMLCanvasElement;
+        canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+        canvas.setAttribute('aria-hidden', 'true');
+        hostRef.current.prepend(canvas);
+        const made = build(PIXI, { stage });
         scene.current = made;
-        const s = made;
-        a.ticker.add(() => s.frame(performance.now()));
+        // Adaptive quality: if frames run slower than about 45fps, render at a lower internal
+        // resolution (the canvas is stretched by CSS, so layout never changes). It never goes back up,
+        // which avoids flicker. Cheap phones get a slightly softer picture and a smooth one.
+        let last = 0;
+        let slow = 0;
+        let level = renderer.resolution;
+        const tick = (now: number) => {
+          made.frame(now);
+          renderer.render(stage);
+          const dt = now - last;
+          last = now;
+          if (dt > 22 && dt < 250) slow++;
+          else slow = Math.max(0, slow - 1);
+          if (slow >= 6 && level > 0.5) {
+            level = Math.max(0.5, level > 1 ? 1 : level - 0.25);
+            renderer.resolution = level;
+            renderer.resize(width, height);
+            hostRef.current?.setAttribute('data-pixi-res', String(level));
+            slow = 0;
+          }
+          raf = requestAnimationFrame(tick);
+        };
+        tick(performance.now());
         setStatus('ready');
       } catch {
         if (!cancelled) setStatus('failed');
@@ -66,9 +96,7 @@ export function usePixiScene<S extends Scene>(
     })();
     return () => {
       cancelled = true;
-      scene.current = null;
-      made?.destroy?.();
-      app?.destroy(true, { children: true });
+      cleanup();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);

@@ -174,7 +174,7 @@ export function PinataStage({
           const burstAt = n >= plan.hits ? s.hitTimes[plan.hits - 1]! : null;
           const sinceBurst = burstAt === null ? -1 : s.instant ? 9 : (now - burstAt) / 1000;
           // Pendulum: a gentle idle sway plus a decaying kick from each hit.
-          let angle = Math.sin(now / 900) * 0.05;
+          let angle = s.instant ? 0 : Math.sin(now / 900) * 0.05;
           let squash = 0;
           s.hitTimes.forEach((at, i) => {
             const t = (now - at) / 1000;
@@ -215,8 +215,8 @@ export function PinataStage({
           if (prize) {
             prize.visible = rays.visible = sinceBurst >= 0;
             const grow = easeOutBack(clamp01(sinceBurst / 0.6));
-            prize.scale.set(prizeScale * grow * (1 + 0.04 * Math.sin(now / 200)));
-            rays.rotation = now / 2600;
+            prize.scale.set(prizeScale * grow * (s.instant ? 1 : 1 + 0.04 * Math.sin(now / 200)));
+            rays.rotation = s.instant ? 0 : now / 2600;
             rays.scale.set(grow);
           }
         },

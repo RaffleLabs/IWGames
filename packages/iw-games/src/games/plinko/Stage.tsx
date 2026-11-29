@@ -8,6 +8,12 @@ import type { Palette } from '../../kit/theme';
 import { landingSlot } from './plan';
 import type { PlinkoPlan } from './plan';
 
+const labelCss = /* css */ `
+.iw-plinko-labels{position:absolute;display:flex;pointer-events:none}
+.iw-plinko-labels span{flex:1;min-width:0;text-align:center;font-weight:800;font-size:clamp(8px,2.6cqmin,14px);line-height:1;color:var(--iw-on-highlight);white-space:nowrap;overflow:hidden}
+.iw-plinko-labels span[data-top="1"]{color:var(--iw-on-gold)}
+`;
+
 const W = 600;
 const H = 660;
 const PEG_TOP = 90;
@@ -81,24 +87,12 @@ export function PlinkoStage({
         if ('tier' in s) {
           const icon = sym(symbols.get(s.tier)!, Math.min(dx * 0.62, 40));
           icon.position.set(slotX(i), SLOT_Y + 12);
-          const tier = tiers.find((t) => t.id === s.tier)!;
-          const label = new PIXI.Text({
-            text: tier.valueLabel ?? (tier.name.length <= 6 ? tier.name : ''),
-            style: {
-              fontFamily: 'ui-rounded, system-ui, sans-serif',
-              fontWeight: '800',
-              fontSize: Math.min(15, dx * 0.26),
-              fill: isTop ? p.onGold : p.onHighlight,
-            },
-          });
-          label.anchor.set(0.5);
-          label.position.set(slotX(i), SLOT_Y + 56);
-          app.stage.addChild(icon, label);
+          app.stage.addChild(icon);
         }
       });
       app.stage.addChild(glowBin);
       // Pegs.
-      const pegs: { g: import('pixi.js').Graphics; hitAt: number }[][] = [];
+      const pegs: { g: import('pixi.js').Graphics; hitAt: number; scale: number }[][] = [];
       for (let r = 0; r < rows; r++) {
         pegs.push(
           Array.from({ length: r + 1 }, (_, k) => {
@@ -109,7 +103,7 @@ export function PlinkoStage({
               .fill(0xffffff);
             g.position.set(pegX(r, k), PEG_TOP + r * dy);
             app.stage.addChild(g);
-            return { g, hitAt: -1 };
+            return { g, hitAt: -1, scale: 1 };
           }),
         );
       }
@@ -144,7 +138,7 @@ export function PlinkoStage({
           const total = ends[ends.length - 1]!;
           const elapsed = s.dropAt === null ? -1 : s.instant ? total : Math.min(total, now - s.dropAt);
           if (elapsed < 0) {
-            ball.position.set(W / 2 + Math.sin(now / 500) * 6, 20);
+            ball.position.set(W / 2 + (s.instant ? 0 : Math.sin(now / 500) * 6), 20);
           } else {
             let hop = ends.findIndex((e) => elapsed < e);
             if (hop === -1) hop = ends.length - 1;
@@ -173,9 +167,11 @@ export function PlinkoStage({
             }
           }
           for (const row of pegs)
-            for (const peg of row)
-              peg.g.scale.set(peg.hitAt < 0 ? 1 : 1 + 0.6 * Math.max(0, 1 - (now - peg.hitAt) / 220));
-          glowBin.alpha = s.done ? 0.6 + 0.4 * Math.sin(now / 150) : 0;
+            for (const peg of row) {
+              const scale = peg.hitAt < 0 ? 1 : 1 + 0.6 * Math.max(0, 1 - (now - peg.hitAt) / 220);
+              if (scale !== peg.scale) peg.g.scale.set((peg.scale = scale));
+            }
+          glowBin.alpha = s.done ? (s.instant ? 1 : 0.6 + 0.4 * Math.sin(now / 150)) : 0;
         },
       };
       return s;
@@ -201,7 +197,7 @@ export function PlinkoStage({
   return (
     <div className="iw-pixi" data-iw-plinko data-pixi={status}>
       <style href="iw-pixi" precedence="iw">
-        {pixiCss}
+        {pixiCss + labelCss}
       </style>
       <div ref={host} className="iw-pixi-canvas" style={{ aspectRatio: `${W} / ${H}` }}>
         {status === 'failed' && (
@@ -209,6 +205,24 @@ export function PlinkoStage({
             {steps.done ? `The ball landed in ${landedText}` : 'Board ready'}
           </div>
         )}
+        <div
+          className="iw-plinko-labels"
+          aria-hidden="true"
+          style={{
+            top: `${((SLOT_Y + 44) / H) * 100}%`,
+            left: `${(20 / W) * 100}%`,
+            right: `${(20 / W) * 100}%`,
+          }}
+        >
+          {plan.slots.map((sl, i) => {
+            const tier = 'tier' in sl ? tiers.find((t) => t.id === sl.tier) : undefined;
+            return (
+              <span key={i} data-top={tier && tier.id === tiers[0]!.id ? 1 : 0}>
+                {tier ? (tier.valueLabel ?? (tier.name.length <= 6 ? tier.name : '')) : ''}
+              </span>
+            );
+          })}
+        </div>
       </div>
       <div className="iw-pixi-actions">
         <button

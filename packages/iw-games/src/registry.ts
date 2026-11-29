@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { GameId } from './kit/config';
 import type { GameProps, Skin } from './kit/game';
+import { loadPixi } from './kit/pixi';
 import { bingoSkins } from './games/bingo/skins';
 import { gemsSkins } from './games/gems/skins';
 import { slotsSkins } from './games/slots/skins';
@@ -21,6 +22,14 @@ export type GameEntry = {
 };
 
 /** Every game, without its code: names and skins for pickers, and a loader for the chunk. */
+/** Pixi games start fetching Pixi alongside their own chunk, so the two downloads overlap. */
+const withPixi =
+  <T>(load: () => Promise<T>) =>
+  () => {
+    void loadPixi().catch(() => undefined);
+    return load();
+  };
+
 const entry = (
   id: GameId,
   name: string,
@@ -33,11 +42,35 @@ export const GAMES: Partial<Record<GameId, GameEntry>> = {
   scratch: entry('scratch', 'Scratch Card', scratchSkins, false, () => import('./games/scratch/index')),
   wheel: entry('wheel', 'Spin the Wheel', wheelSkins, false, () => import('./games/wheel/index')),
   gems: entry('gems', 'Gems', gemsSkins, false, () => import('./games/gems/index')),
-  slots: entry('slots', 'Slots', slotsSkins, true, () => import('./games/slots/index')),
-  plinko: entry('plinko', 'Plinko', plinkoSkins, true, () => import('./games/plinko/index')),
+  slots: entry(
+    'slots',
+    'Slots',
+    slotsSkins,
+    true,
+    withPixi(() => import('./games/slots/index')),
+  ),
+  plinko: entry(
+    'plinko',
+    'Plinko',
+    plinkoSkins,
+    true,
+    withPixi(() => import('./games/plinko/index')),
+  ),
   bingo: entry('bingo', 'Bingo', bingoSkins, false, () => import('./games/bingo/index')),
-  pinata: entry('pinata', 'Piñata', pinataSkins, true, () => import('./games/pinata/index')),
-  whack: entry('whack', 'Whack-a-Mole', whackSkins, true, () => import('./games/whack/index')),
+  pinata: entry(
+    'pinata',
+    'Piñata',
+    pinataSkins,
+    true,
+    withPixi(() => import('./games/pinata/index')),
+  ),
+  whack: entry(
+    'whack',
+    'Whack-a-Mole',
+    whackSkins,
+    true,
+    withPixi(() => import('./games/whack/index')),
+  ),
 };
 
 export function gameEntry(id: GameId): GameEntry {
