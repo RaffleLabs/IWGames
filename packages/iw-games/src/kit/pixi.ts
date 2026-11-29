@@ -12,7 +12,11 @@ export type Scene = { frame: (now: number) => void; destroy?: () => void };
 let pixiPromise: Promise<Pixi> | null = null;
 /** PixiJS is only ever loaded here, on demand, in the browser. It becomes its own shared chunk. */
 export function loadPixi(): Promise<Pixi> {
-  pixiPromise ??= import('./pixi-lib');
+  // A failed download is not remembered, so the next game opened tries again.
+  pixiPromise ??= import('./pixi-lib').catch((e: unknown) => {
+    pixiPromise = null;
+    throw e;
+  });
   return pixiPromise;
 }
 
@@ -30,6 +34,9 @@ export function usePixiScene<S extends Scene>(
 ) {
   const scene = useRef<S | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  // Counts scene builds. Stages list it as an effect dependency so that a rebuilt scene (new theme,
+  // new skin) is handed the current state again instead of starting from the resting picture.
+  const [built, setBuilt] = useState(0);
   useEffect(() => {
     let cancelled = false;
     let raf = 0;
@@ -90,6 +97,7 @@ export function usePixiScene<S extends Scene>(
         };
         tick(performance.now());
         setStatus('ready');
+        setBuilt((n) => n + 1);
       } catch {
         if (!cancelled) setStatus('failed');
       }
@@ -100,7 +108,7 @@ export function usePixiScene<S extends Scene>(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  return { scene, status };
+  return { scene, status, built };
 }
 
 /** Symbol art as shared Pixi geometry: one parsed context per symbol per Pixi instance. */

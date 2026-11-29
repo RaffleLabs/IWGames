@@ -7,6 +7,9 @@ import { createRng } from '../../kit/rng';
 import { useSteps } from '../../kit/steps';
 import type { PinataPlan } from './plan';
 
+/** What showers out of every piñata. It is a decoy in every skin, so it is never a prize symbol. */
+export const DEBRIS_SYMBOL = 'sweet';
+
 const W = 600;
 const H = 600;
 const CX = 300;
@@ -39,7 +42,7 @@ export function PinataStage({
   const host = useRef<HTMLDivElement>(null);
   const hitTimes = useRef<number[]>([]);
 
-  const { scene, status } = usePixiScene<PinataScene>(
+  const { scene, status, built } = usePixiScene<PinataScene>(
     host,
     W,
     H,
@@ -111,7 +114,7 @@ export function PinataStage({
       const debris = Array.from({ length: 44 }, (_, i) => {
         const sweet = i >= 26;
         const g = sweet
-          ? sym(i % 3 === 0 ? 'star' : 'sweet', rng.range(30, 46))
+          ? sym(DEBRIS_SYMBOL, rng.range(30, 46))
           : new PIXI.Graphics().poly([-14, 10, 0, -16, 14, 10]).fill(colors[i % 4]!);
         const a = rng.range(-Math.PI, 0) + (sweet ? rng.range(-0.3, 0.3) : 0);
         const v = rng.range(260, 620);
@@ -235,7 +238,7 @@ export function PinataStage({
     if (!s) return;
     s.hitTimes = hitTimes.current;
     s.instant = pace !== 'normal';
-  }, [steps.step, pace, status, scene, sfx, plan.hits]);
+  }, [steps.step, pace, status, built, scene, sfx, plan.hits]);
 
   const burst = steps.step >= plan.hits;
   const fell =

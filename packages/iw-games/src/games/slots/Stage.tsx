@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { StageProps } from '../../kit/game';
 import { cellSymbol } from '../../kit/game';
-import { clamp01, easeOutBack, pixiCss, symbolFactory, usePixiScene } from '../../kit/pixi';
+import { clamp01, easeOutCubic, pixiCss, symbolFactory, usePixiScene } from '../../kit/pixi';
 import type { Scene } from '../../kit/pixi';
 import { useSteps } from '../../kit/steps';
 import { symbolArt } from '../../art/symbols';
@@ -41,7 +41,7 @@ export function SlotsStage({
   const sfxRef = useRef(sfx);
   sfxRef.current = sfx;
 
-  const { scene, status } = usePixiScene<SlotsScene>(
+  const { scene, status, built } = usePixiScene<SlotsScene>(
     host,
     W,
     H,
@@ -103,8 +103,11 @@ export function SlotsStage({
         frame(now) {
           reels.forEach((reel, i) => {
             const t = s.spinAt === null ? 0 : s.instant ? 1 : clamp01((now - s.spinAt) / plan.stops[i]!);
-            const eased = t >= 1 ? 1 : easeOutBack(t);
-            reel.box.y = TOP - (1 - eased) * reel.travel;
+            // Ease to the stop without overshooting (an overshoot would drag another row across the
+            // payline), then a small upward settle that only ever shows the reel's own next symbol.
+            const since = s.spinAt === null || s.instant ? 999 : now - s.spinAt - plan.stops[i]!;
+            const settle = since > 0 && since < 200 ? 10 * Math.sin((Math.PI * since) / 200) : 0;
+            reel.box.y = TOP - (1 - easeOutCubic(t)) * reel.travel - settle;
             for (let k = 0; k < reel.icons.length; k++) {
               const yy = reel.box.y + k * CELL;
               reel.icons[k]!.visible = yy > TOP - CELL && yy < TOP + CELL * 3;
@@ -135,7 +138,7 @@ export function SlotsStage({
     s.spinAt = spinAt.current;
     s.instant = pace !== 'normal';
     s.done = steps.done;
-  }, [steps.step, steps.done, pace, status, scene, sfx]);
+  }, [steps.step, steps.done, pace, status, built, scene, sfx]);
 
   const line = plan.window
     .map((reel) => symbolArt(cellSymbol(reel[PAYLINE]!, tiers, skin, config)).label)

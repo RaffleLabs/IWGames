@@ -55,6 +55,54 @@ for (const game of GAMES) {
       expect(seen[0]).toBe(seen[1]);
     });
 
+    /* ---- The picture on the stage agrees with the result (not just the reported outcome) ---- */
+    for (const forced of ['win:t2', 'lose']) {
+      test(`the stage itself shows ${forced}`, async ({ page }) => {
+        const won = forced !== 'lose';
+        await open(page, game, { force: forced, seed: 'picture' });
+        await ready(page, game);
+        await play(page, game);
+        await waitState(page, 'revealed');
+        const stage = page.locator('[data-iw-stage]');
+        const spoken = (await stage.locator('.iw-sr').allTextContents()).join(' ');
+        if (game === 'scratch' || game === 'gems') {
+          await expect(stage.locator('[data-match="1"]')).toHaveCount(won ? 3 : 0);
+          const labels = await stage.locator('button[data-open="1"]').evaluateAll((els) =>
+            els.map((el) =>
+              el
+                .getAttribute('aria-label')!
+                .replace(/^.*?: /, '')
+                .replace(', match', ''),
+            ),
+          );
+          const counts = Object.values(
+            labels.reduce<Record<string, number>>((m, l) => ((m[l] = (m[l] ?? 0) + 1), m), {}),
+          );
+          expect(Math.max(...counts)).toBe(won ? 3 : Math.min(2, Math.max(...counts)));
+        } else if (game === 'bingo') {
+          await expect(stage.locator('[data-line="1"]')).toHaveCount(won ? 5 : 0);
+          if (won) await expect(stage.locator('[data-line="1"][data-marked="0"]')).toHaveCount(0);
+        } else if (game === 'wheel') {
+          await expect(stage.locator('.iw-wheel-hit')).toHaveCount(1);
+          // The outlined segment is the one under the pointer: its label is the prize, or "No win".
+          const label = await stage
+            .locator('.iw-wheel-hit')
+            .evaluate((el) => el.parentElement!.querySelector('text')!.textContent);
+          expect(label).toBe(won ? '£50' : 'No win');
+        } else if (game === 'slots') {
+          const shown = spoken.replace('The reels show: ', '').split(', ');
+          expect(shown).toHaveLength(3);
+          expect(new Set(shown).size).toBe(won ? 1 : 3);
+        } else if (game === 'plinko') {
+          expect(spoken).toContain(won ? 'landed in £50 Site Credit' : 'landed in an empty slot');
+        } else if (game === 'pinata') {
+          expect(spoken).toContain(won ? 'A prize fell out: £50 Site Credit' : 'Only sweets fell out');
+        } else {
+          expect(spoken).toContain(won ? 'holds up a prize: £50 Site Credit' : 'holds up an empty sign');
+        }
+      });
+    }
+
     /* ---- Result accuracy, in the browser ---- */
     test('shows exactly the forced result for every tier and a loss', async ({ page }) => {
       await open(page, game, { tickets: 10, force: OUTCOMES.join(','), mode: 'revealAll' });

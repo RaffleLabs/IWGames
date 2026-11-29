@@ -259,4 +259,84 @@ describe('GameHost', () => {
     expect(live.textContent).toMatch(/Ticket 11: You won! Prize 2/);
     expect(g.container.querySelector('[data-iw-result]')!.textContent).toMatch(/You won!/);
   });
+
+  it('with no tickets it goes straight to an empty summary and tells the host app', () => {
+    const g = setup({ results: [] });
+    expect(g.root().dataset.iwState).toBe('summary');
+    expect(g.container.querySelector('[data-iw-summary]')!.textContent).toMatch(/No tickets to play/);
+    expect(g.calls.all).toEqual([0]);
+    expect(g.calls.complete).toEqual([]);
+  });
+
+  it('refuses to start if any ticket would display something other than its result', () => {
+    const Broken = createGame({ ...def, read: () => win('tier-1') });
+    const view = render(<Broken results={results} tiers={tiers} config={config} />);
+    expect((view.container.querySelector('.iw-root') as HTMLElement).dataset.iwState).toBe('error');
+    expect(view.queryByTestId('tap')).toBeNull();
+    cleanup();
+    const Throws = createGame({
+      ...def,
+      plan: () => {
+        throw new Error('no layout');
+      },
+    });
+    const v2 = render(<Throws results={results} tiers={tiers} config={config} />);
+    expect((v2.container.querySelector('.iw-root') as HTMLElement).dataset.iwState).toBe('error');
+  });
+
+  it('a host callback that throws cannot freeze the reveal', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const g = setup({
+      onRevealComplete: () => {
+        throw new Error('host app bug');
+      },
+    });
+    g.tap(3);
+    g.tick(400);
+    expect(g.root().dataset.iwState).toBe('revealed');
+    expect(g.root().dataset.iwOutcome).toBe('win:tier-2');
+    spy.mockRestore();
+  });
+
+  it('a new set of tickets starts a clean session', () => {
+    const g = setup();
+    g.tap(3);
+    g.tick(400);
+    expect(g.root().dataset.iwOutcomes).toBe('win:tier-2');
+    const more: TicketResult[] = [{ ticketId: 'x', ticketNumber: 20, outcome: LOSE }];
+    g.rerender(<Game results={more} tiers={tiers} config={config} />);
+    expect(g.root().dataset.iwState).toBe('ready');
+    expect(g.root().dataset.iwOutcomes).toBe('');
+    expect(g.container.querySelector('[data-iw-progress]')!.textContent).toMatch(/1\s*\/ 1/);
+  });
+
+  it('an adapter object created on every render does not refetch or restart anything', async () => {
+    const calls = { n: 0 };
+    const make = () => ({
+      getResults: async (ids: readonly string[]) => (
+        calls.n++,
+        ids.map((id, i) => ({ ticketId: id, ticketNumber: i, outcome: LOSE }))
+      ),
+      markRevealed: async () => undefined,
+    });
+    const view = render(<Game adapter={make()} ticketIds={['a']} tiers={tiers} config={config} />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+    for (let i = 0; i < 5; i++)
+      view.rerender(<Game adapter={make()} ticketIds={['a']} tiers={tiers} config={config} />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+    expect(calls.n).toBe(1);
+    expect((view.container.querySelector('.iw-root') as HTMLElement).dataset.iwState).toBe('ready');
+  });
+
+  it('moves keyboard focus to the result button, the next ticket and then the summary', () => {
+    const g = setup();
+    g.tap(3);
+    g.tick(400);
+    expect(document.activeElement).toBe(g.container.querySelector('[data-iw-next]'));
+    act(() => void fireEvent.click(g.container.querySelector('[data-iw-next]')!));
+    expect(document.activeElement).toBe(g.container.querySelector('[data-iw-stage]'));
+    act(() => void fireEvent.click(g.container.querySelector('[data-iw-reveal-all]')!));
+    g.tick(1000);
+    expect(document.activeElement).toBe(g.container.querySelector('[data-iw-summary] h2'));
+  });
 });

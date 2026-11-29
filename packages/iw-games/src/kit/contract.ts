@@ -115,8 +115,8 @@ export function tiersFromVerityPrizes(
       id: p.key,
       name: p.name,
       rank: i + 1,
-      valuePence: p.value_pence,
-      valueLabel: gbp(p.value_pence),
+      // A prize with no cash value (a free ticket, goods) is named, not priced: never "£0".
+      ...(p.value_pence > 0 ? { valuePence: p.value_pence, valueLabel: gbp(p.value_pence) } : {}),
       ...(p.meta?.image_url ? { imageUrl: p.meta.image_url } : {}),
     }));
 }

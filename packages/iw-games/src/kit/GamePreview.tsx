@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { GameConfigInput } from './config';
+import { tryParseConfig } from './config';
 import type { PrizeTier, TicketResult } from './contract';
 import { normaliseTiers } from './contract';
 import type { GameProps } from './game';
@@ -46,6 +47,10 @@ export function GamePreview({ Game, config, tiers, device, onDeviceChange }: Gam
   const [own, setOwn] = useState<PreviewDevice>('mobile');
   const current = device ?? own;
   const d = DEVICES[current];
+  // While the operator is mid-edit (an empty title, half a hex colour) keep showing the last valid settings.
+  const lastValid = useRef<GameConfigInput | null>(null);
+  if (tryParseConfig(config)) lastValid.current = config;
+  const shown = lastValid.current;
   const useTiers = tiers && tiers.length ? tiers : SAMPLE_TIERS;
   const results = useMemo<TicketResult[]>(() => {
     const top = normaliseTiers(useTiers)[0]!;
@@ -75,13 +80,15 @@ export function GamePreview({ Game, config, tiers, device, onDeviceChange }: Gam
         ))}
       </div>
       <div className="iw-preview-frame" data-device={current} style={{ width: d.w + 16, height: d.h + 16 }}>
-        <Game
-          key={JSON.stringify(config) + current}
-          results={results}
-          tiers={useTiers}
-          config={config}
-          mode="preview"
-        />
+        {shown && (
+          <Game
+            key={JSON.stringify(shown) + current}
+            results={results}
+            tiers={useTiers}
+            config={shown}
+            mode="preview"
+          />
+        )}
       </div>
     </div>
   );

@@ -47,7 +47,7 @@ export function WhackStage({
   const startAt = useRef<number | null>(null);
   const whacks = useRef<Whack[]>([]);
 
-  const { scene, status } = usePixiScene<WhackScene>(
+  const { scene, status, built } = usePixiScene<WhackScene>(
     host,
     W,
     H,
@@ -127,7 +127,7 @@ export function WhackStage({
           );
         const stars = new PIXI.Graphics();
         for (let k = 0; k < 5; k++)
-          stars.star(Math.cos(k * 1.26) * 60, -70 + Math.sin(k * 1.26) * 44, 5, 12, 5).fill(p.gold);
+          stars.circle(Math.cos(k * 1.26) * 60, -70 + Math.sin(k * 1.26) * 44, 7).fill(p.text);
         stars.position.set(x, y);
         stars.visible = false;
         // Ground drawn over the part of the critter below the hole's front edge (cheaper than clipping).
@@ -183,7 +183,7 @@ export function WhackStage({
     s.startAt = startAt.current;
     s.whacks = whacks.current;
     s.instant = pace !== 'normal';
-  }, [steps.step, pace, status, scene]);
+  }, [steps.step, pace, status, built, scene]);
 
   const tap = (hole: number) => {
     if (!interactive) return;

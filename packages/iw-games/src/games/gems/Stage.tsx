@@ -24,7 +24,7 @@ const css = /* css */ `
 .iw-gem[data-match="1"] .iw-sym{animation:iw-pulse .7s ease-in-out infinite}
 .iw-gem[data-match="0"] .iw-gem-front{opacity:.5}
 .iw-gem-tick{position:absolute;right:-4%;top:-4%;width:32%;height:32%;border-radius:50%;background:var(--iw-gold);color:var(--iw-on-gold);display:grid;place-items:center;font-size:clamp(10px,3cqmin,15px);font-weight:900;animation:iw-pop .35s both;transform:translateZ(1px)}
-.iw-root[data-iw-pace="calm"] .iw-gem-in{transition:none}
+.iw-root[data-iw-pace="calm"] .iw-gem-in,.iw-root[data-iw-reduced="1"] .iw-gem-in{transition:none!important}
 `;
 
 export function GemsStage({
@@ -114,7 +114,7 @@ export function GemsStage({
               disabled={!cell && (full || !interactive)}
               aria-label={
                 cell && sym
-                  ? `Tile ${tile + 1}: ${symbolArt(sym).label}${isMatch ? ', match' : ''}`
+                  ? `Tile ${tile + 1}: ${(image && 'tier' in cell! && tiers.find((t) => t.id === (cell as { tier: string }).tier)?.name) || symbolArt(sym).label}${isMatch ? ', match' : ''}`
                   : `Tile ${tile + 1}: hidden`
               }
               onClick={() => pick(tile)}

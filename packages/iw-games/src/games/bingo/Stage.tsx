@@ -1,8 +1,6 @@
 import { useEffect } from 'react';
 import type { StageProps } from '../../kit/game';
-import { tierSymbolMap } from '../../kit/game';
 import { useSteps } from '../../kit/steps';
-import { Sym } from '../../kit/Sym';
 import { CALLS, completeLines, FREE, LINES, markedAfter } from './plan';
 import type { BingoPlan } from './plan';
 
@@ -22,6 +20,7 @@ const css = /* css */ `
 .iw-bingo-cell[data-line="1"]::before{background:var(--iw-gold);animation:iw-pulse .7s ease-in-out infinite}
 .iw-bingo-cell[data-line="1"]{color:var(--iw-on-gold);outline:3px solid var(--iw-text);outline-offset:-3px}
 .iw-bingo-cell .iw-sym{position:relative;width:62%;height:62%}
+.iw-bingo-free{font-size:.62em;letter-spacing:.04em}
 .iw-bingo-call{min-width:88px}
 `;
 
@@ -52,7 +51,6 @@ export function BingoStage({
   const marked = markedAfter(plan.card, plan.calls, steps.step);
   const line = steps.step >= CALLS ? completeLines(marked)[0] : undefined;
   const lineCells = line === undefined ? [] : LINES[line]!;
-  const freeSymbol = tierSymbolMap(tiers, skin, config).get(tiers[0]!.id)!;
 
   useEffect(() => {
     if (steps.step === 0) return;
@@ -116,7 +114,7 @@ export function BingoStage({
             data-line={lineCells.includes(i) ? 1 : 0}
             aria-label={i === FREE ? 'Free square, marked' : `${n}${marked[i] ? ', marked' : ''}`}
           >
-            {i === FREE ? <Sym id={freeSymbol} hidden /> : <span>{n}</span>}
+            <span className={i === FREE ? 'iw-bingo-free' : undefined}>{i === FREE ? 'FREE' : n}</span>
           </div>
         ))}
       </div>

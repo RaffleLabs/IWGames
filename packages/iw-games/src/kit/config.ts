@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import { SYMBOL_IDS } from '../art/symbols';
 
 export const GAME_IDS = ['scratch', 'wheel', 'gems', 'slots', 'plinko', 'bingo', 'pinata', 'whack'] as const;
 export type GameId = (typeof GAME_IDS)[number];
@@ -33,6 +34,31 @@ export const gameConfigSchema = z.object({
 export type GameConfig = z.infer<typeof gameConfigSchema>;
 export type GameConfigInput = z.input<typeof gameConfigSchema>;
 
+/** Parses and checks a config. Throws on anything that could make two prizes look the same. */
 export function parseConfig(input: GameConfigInput): GameConfig {
-  return gameConfigSchema.parse(input);
+  const config = gameConfigSchema.parse(input);
+  const images = new Set<string>();
+  const symbols = new Set<string>();
+  for (const [tier, s] of Object.entries(config.tierSymbols)) {
+    if (s.symbol !== undefined) {
+      if (!SYMBOL_IDS.includes(s.symbol))
+        throw new Error(`Unknown symbol "${s.symbol}" for prize tier ${tier}`);
+      if (symbols.has(s.symbol)) throw new Error(`Two prize tiers use the symbol "${s.symbol}"`);
+      symbols.add(s.symbol);
+    }
+    if (s.imageUrl !== undefined) {
+      if (images.has(s.imageUrl)) throw new Error('Two prize tiers use the same image');
+      images.add(s.imageUrl);
+    }
+  }
+  return config;
+}
+
+/** For live editors: the parsed config, or null while the operator's input is not valid yet. */
+export function tryParseConfig(input: GameConfigInput): GameConfig | null {
+  try {
+    return parseConfig(input);
+  } catch {
+    return null;
+  }
 }

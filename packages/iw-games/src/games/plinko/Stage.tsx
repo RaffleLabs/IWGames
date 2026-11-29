@@ -49,7 +49,7 @@ export function PlinkoStage({
   sfxRef.current = sfx;
   const landed = landingSlot(plan.path);
 
-  const { scene, status } = usePixiScene<PlinkoScene>(
+  const { scene, status, built } = usePixiScene<PlinkoScene>(
     host,
     W,
     H,
@@ -189,7 +189,7 @@ export function PlinkoStage({
     s.dropAt = dropAt.current;
     s.instant = pace !== 'normal';
     s.done = steps.done;
-  }, [steps.step, steps.done, pace, status, scene, sfx]);
+  }, [steps.step, steps.done, pace, status, built, scene, sfx]);
 
   const slot = plan.slots[landed]!;
   const landedText =

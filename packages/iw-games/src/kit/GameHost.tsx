@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { Celebration, intensityFor } from './Celebration';
 import { parseConfig } from './config';
 import type { Outcome, PrizeTier, TicketResult } from './contract';
-import { formatPence, normaliseTiers, outcomeKey, validateResults } from './contract';
+import { formatPence, normaliseTiers, outcomeKey, sameOutcome, validateResults } from './contract';
 import type { GameDefinition, GameProps, Mode, Pace, RevealRecord } from './game';
 import { pickSkin } from './game';
 import { SoundManager } from './sound';
@@ -27,6 +27,7 @@ type Action =
   | { type: 'done'; record: RevealRecord; rest: RevealRecord[] | null }
   | { type: 'next'; total: number }
   | { type: 'all'; rest: RevealRecord[] | null }
+  | { type: 'empty' }
   | { type: 'restart'; phase: Phase };
 
 /** Every transition is guarded by the current phase, so a double tap can never skip or double-count. */
@@ -53,6 +54,8 @@ function reducer(s: State, a: Action): State {
       if (s.phase === 'result' && a.rest)
         return { ...s, all: true, reveals: [...s.reveals, ...a.rest], phase: 'summary' };
       return s.phase === 'play' ? { ...s, all: true } : s;
+    case 'empty':
+      return s.phase === 'summary' ? s : { ...s, phase: 'summary' };
     case 'restart':
       return { phase: a.phase, index: 0, reveals: [], started: false, all: false, loop: s.loop + 1 };
   }
@@ -69,6 +72,15 @@ export function useReducedMotion(): boolean {
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     () => false,
   );
+}
+
+/** A host app's callback throwing must never freeze a reveal. */
+function safely(fn: () => void) {
+  try {
+    fn();
+  } catch (e) {
+    console.error(e);
+  }
 }
 
 type Load =
@@ -105,9 +117,12 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
   const config = useMemo(() => parseConfig(props.config), [configKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const tiers = useMemo(() => normaliseTiers(props.tiers), [tiersKey]);
+  // Keyed by value, so a host app that builds its theme inline does not rebuild every scene.
+  const themeKey = props.theme ? props.theme.mode + JSON.stringify(props.theme.palette) : '';
   const theme = useMemo(
     () => props.theme ?? buildTheme(config.brandColor, config.colorMode),
-    [props.theme, config],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [themeKey, config],
   );
   const skin = pickSkin(def.skins, config.skin);
   const reduced = useReducedMotion();
@@ -116,11 +131,16 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
   const [attempt, setAttempt] = useState(0);
   const [fetched, setFetched] = useState<Load>({ status: 'loading' });
   const idsKey = (props.ticketIds ?? []).join('\u0000');
+  // The adapter is read through a ref: an adapter object created inline must not refetch every render.
+  const adapterRef = useRef(adapter);
+  adapterRef.current = adapter;
+  const hasAdapter = !!adapter;
+  const hasResults = !!props.results;
   useEffect(() => {
-    if (props.results || !adapter) return;
+    if (hasResults || !adapterRef.current) return;
     let live = true;
     setFetched({ status: 'loading' });
-    adapter
+    adapterRef.current
       .getResults(idsKey ? idsKey.split('\u0000') : [])
       .then((r) => {
         if (!live) return;
@@ -140,10 +160,10 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
     return () => {
       live = false;
     };
-  }, [adapter, idsKey, attempt, props.results, tiers]);
+  }, [hasAdapter, hasResults, idsKey, attempt, tiers]);
 
   const resultsKey = props.results ? JSON.stringify(props.results) : '';
-  const load: Load = useMemo(() => {
+  const loaded: Load = useMemo(() => {
     if (!props.results) return adapter ? fetched : { status: 'error', message: 'No results were provided' };
     try {
       return { status: 'ready', results: validateResults(props.results, tiers) };
@@ -152,7 +172,30 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultsKey, fetched, adapter, tiers]);
-  const results = useMemo(() => (load.status === 'ready' ? load.results : []), [load]);
+  const results = useMemo(() => (loaded.status === 'ready' ? loaded.results : []), [loaded]);
+  const skinForPlans = pickSkin(def.skins, config.skin);
+  /**
+   * Every ticket is planned before anything is shown, and each plan is checked: what it will
+   * display must equal the result it was given. If any ticket fails (or a plan cannot be made),
+   * no game starts at all. Rule 2 is enforced here at run time, not only in tests.
+   */
+  const prepared = useMemo(() => {
+    try {
+      return results.map((ticket) => {
+        const plan = def.plan({ result: ticket, tiers, config, skin: skinForPlans });
+        const displayed = def.read(plan, tiers);
+        if (!sameOutcome(displayed, ticket.outcome))
+          throw new Error(`Ticket ${ticket.ticketId} would not show its result`);
+        return { plan, displayed };
+      });
+    } catch {
+      return null;
+    }
+  }, [results, def, tiers, config, skinForPlans]);
+  const load: Load =
+    loaded.status === 'ready' && !prepared
+      ? { status: 'error', message: 'The game could not be prepared' }
+      : loaded;
 
   const firstPhase: Phase = config.titleScreen && (mode === 'play' || mode === 'preview') ? 'title' : 'play';
   const [s, dispatch] = useReducer(reducer, {
@@ -166,10 +209,14 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
   const ticket = results[Math.min(s.index, results.length - 1)];
 
   const planFor = useCallback(
-    (result: TicketResult) => def.plan({ result, tiers, config, skin }),
-    [def, tiers, config, skin],
+    (result: TicketResult) => prepared![results.indexOf(result)]!.plan as P,
+    [prepared, results],
   );
-  const plan = useMemo(() => (ticket ? planFor(ticket) : null), [ticket, planFor]);
+  const plan = ticket && prepared ? planFor(ticket) : null;
+  // No tickets: nothing to play, so go straight to an (empty) summary and tell the host app.
+  useEffect(() => {
+    if (load.status === 'ready' && results.length === 0) dispatch({ type: 'empty' });
+  }, [load.status, results.length]);
 
   /* ---- sound ---- */
   const soundRef = useRef<SoundManager | null>(null);
@@ -197,7 +244,7 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
   const reportStart = useCallback((id: string) => {
     if (reported.current.started.has(id)) return;
     reported.current.started.add(id);
-    cb.current.onRevealStart?.(id);
+    safely(() => cb.current.onRevealStart?.(id));
   }, []);
   const reportComplete = useCallback(
     (record: RevealRecord) => {
@@ -205,8 +252,8 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
       if (reported.current.completed.has(id)) return;
       reported.current.completed.add(id);
       if (mode === 'play' || mode === 'revealAll')
-        void cb.current.adapter?.markRevealed(id).catch(() => undefined);
-      cb.current.onRevealComplete?.(id, record.displayed);
+        safely(() => void cb.current.adapter?.markRevealed(id).catch(() => undefined));
+      safely(() => cb.current.onRevealComplete?.(id, record.displayed));
     },
     [mode],
   );
@@ -268,7 +315,7 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
     if (s.phase !== 'summary') return;
     if (!reported.current.all) {
       reported.current.all = true;
-      cb.current.onAllComplete?.(s.reveals);
+      safely(() => cb.current.onAllComplete?.(s.reveals));
     }
     if (mode !== 'preview') return;
     const t = setTimeout(() => {
@@ -279,8 +326,15 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
   }, [s.phase, s.reveals, mode, firstPhase]);
 
   const nextRef = useRef<HTMLButtonElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const summaryRef = useRef<HTMLHeadingElement>(null);
+  // Keyboard and screen-reader users keep their place: focus follows the result card, then the
+  // next ticket's stage, then the summary.
   useEffect(() => {
-    if (s.phase === 'result' && mode === 'play') nextRef.current?.focus({ preventScroll: true });
+    if (mode !== 'play') return;
+    if (s.phase === 'result') nextRef.current?.focus({ preventScroll: true });
+    else if (s.phase === 'play' && s.index > 0) stageRef.current?.focus({ preventScroll: true });
+    else if (s.phase === 'summary') summaryRef.current?.focus({ preventScroll: true });
   }, [s.phase, s.index, mode]);
 
   /* ---- render ---- */
@@ -330,6 +384,7 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
       data-iw-mode={mode}
       data-iw-pace={pace}
       data-iw-theme={theme.mode}
+      data-iw-reduced={reduced ? 1 : 0}
       data-iw-state={state}
       data-iw-outcome={outcomeAttr}
       data-iw-ticket={ticket?.ticketId}
@@ -387,7 +442,13 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
           </div>
         )}
         {load.status === 'ready' && plan && ticket && s.phase !== 'summary' && s.phase !== 'title' && (
-          <div className="iw-fit" data-iw-stage style={{ ['--iw-ar' as string]: def.aspect }}>
+          <div
+            ref={stageRef}
+            tabIndex={-1}
+            className="iw-fit"
+            data-iw-stage
+            style={{ ['--iw-ar' as string]: def.aspect }}
+          >
             <Stage
               key={`${ticket.ticketId}:${s.loop}`}
               plan={plan}
@@ -466,7 +527,13 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
       {s.phase === 'summary' && (
         <div className="iw-summary" data-iw-summary>
           <div>
-            <h2>{total.count > 0 ? config.winHeading : config.loseHeading}</h2>
+            <h2 ref={summaryRef} tabIndex={-1}>
+              {results.length === 0
+                ? 'No tickets to play'
+                : total.count > 0
+                  ? config.winHeading
+                  : config.loseHeading}
+            </h2>
             <p>
               {results.length} {results.length === 1 ? 'ticket' : 'tickets'} ·{' '}
               {total.count === 0 ? 'no wins' : `won ${total.label}`}
@@ -500,7 +567,9 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
 /** Wraps a game definition as the public component: `<ScratchCard results tiers config mode … />`. */
 export function createGame<P>(def: GameDefinition<P>) {
   function Game(props: GameProps) {
-    return <GameHost def={def} {...props} />;
+    // A new set of tickets (or a new mode) is a new session: start from a clean state.
+    const session = `${props.mode ?? 'play'}:${(props.results?.map((r) => r.ticketId) ?? props.ticketIds ?? []).join(',')}`;
+    return <GameHost key={session} def={def} {...props} />;
   }
   Game.displayName = def.name.replace(/\W/g, '');
   Game.definition = def;

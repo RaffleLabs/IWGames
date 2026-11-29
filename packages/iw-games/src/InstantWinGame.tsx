@@ -11,7 +11,15 @@ const cache = new Map<GameId, ComponentType<GameProps>>();
 function lazyGame(id: GameId) {
   let C = cache.get(id);
   if (!C) {
-    C = lazy(gameEntry(id).load);
+    // If the chunk fails to load, forget it so remounting the game tries again.
+    C = lazy(() =>
+      gameEntry(id)
+        .load()
+        .catch((e: unknown) => {
+          cache.delete(id);
+          throw e;
+        }),
+    );
     cache.set(id, C);
   }
   return C;

@@ -31,3 +31,42 @@ Each entry is a choice made during the overnight build that you may want to reve
     the library are used so two tiers never share a symbol.
 12. **Chrome for tests.** Playwright's browser download is blocked in the build sandbox, so tests ran against
     the installed Chrome for Testing (`PW_CHROME`). CI installs Playwright's own Chromium.
+13. **Pixi is imported in pieces, with the WebGL renderer created directly** (`src/kit/pixi-lib.ts`): no
+    `Application`, no WebGPU, events, filters or text. That took the Pixi chunk from about 276 KB to about 123 KB
+    gzipped, which is what gets the Pixi games inside the 1.5 s Fast 3G budget. Labels on Pixi stages are DOM.
+    Pixi games also start fetching Pixi at the same moment as their own chunk.
+14. **Adaptive resolution on Pixi stages.** If frames run slower than about 45fps the canvas renders at a lower
+    internal resolution (never below half) and stays there. No masks are used anywhere (covers and cut-outs do the
+    clipping), and multisampling is off on high-density screens.
+15. **Near-miss rules are strict for the top prize, and looser below it. Please review.** As the brief lists, a
+    loss never shows two top-prize symbols, never stops beside the top prize, and never leaves a bingo line one
+    short. Lower-tier symbols can still appear twice on a losing scratch card, gems board or 5-reel payline
+    (never three times; never a pair on a 3-reel payline). Making that "at most one of each prize symbol on a loss"
+    is a small change in each `*NearMiss` filter if you want the stricter reading.
+16. **Gems: the gem belongs to the pick, not the tile**, and unopened tiles are never revealed. This is what
+    makes the player's choice of tile unable to matter. A replay opens seeded tiles, not the ones originally tapped.
+17. **Bingo, Piñata and Whack-a-Mole carry the prize tier in the plan directly** (a completed line, what is
+    inside, the sign). Their `read()` therefore proves less than the symbol-matching games' does; the run-time
+    check in GameHost (decision 21) and the stage-picture browser tests cover them.
+18. **Operator prize images** are used as symbols in Scratch Card, Gems and on the wheel, and on every win card.
+    The Pixi games (Slots, Plinko, Piñata, Whack-a-Mole) use built-in symbols only for now.
+19. **Game names.** "Plinko" and "Whack-a-Mole" are the brief's names and competitors use them, but both are
+    other companies' trademarks. Operator-facing names are one string each in `registry.ts` if you want to rename
+    them (for example "Peg Drop", "Mole Mayhem").
+20. **Zero-value Verity prizes** (a free ticket, goods) are shown by name and never as "£0", and are left out of
+    the cash total.
+21. **GameHost checks every ticket before the game starts**: it plans all tickets and confirms that what each
+    will display equals its result. If any does not, or a layout cannot be made, the player sees the error
+    state and no game. Config with two tiers sharing an image or symbol is rejected for the same reason.
+22. **Reduced motion** gets a still reveal (no spin, flip, shake or confetti). "Reveal all" with reduced motion
+    never spins the wheel more than one turn.
+23. **Visual baselines** in `e2e/__screenshots__` were made on the build machine (its fonts, software WebGL).
+    They will need regenerating once on the CI runner: `pnpm e2e --update-snapshots`.
+24. **Frame rates were measured with software WebGL** (no GPU in the build sandbox or on GitHub runners), CPU
+    throttled 4×, at device scale factor 2. Real phones have a GPU, so this is the pessimistic case; it has not
+    been checked on a physical mid-range phone.
+25. **Fresh-eyes review.** A separate reviewer agent read the whole codebase against the brief. Fixed from its
+    report: a prize symbol among the piñata's sweets, scenes resetting if the theme object changed, a slots reel
+    overshoot, the wheel still spinning under reduced motion, a dead end with no tickets, "£0" prizes, lost
+    keyboard focus between tickets, preview crashing on half-typed settings, refetching with an inline adapter.
+    Not fixed, listed in `PROGRESS.md` under known issues.

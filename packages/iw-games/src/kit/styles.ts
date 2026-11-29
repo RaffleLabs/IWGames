@@ -13,6 +13,7 @@ export const kitCss = /* css */ `
 .iw-icon-btn{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--iw-line);background:color-mix(in oklab,var(--iw-surface) 88%,transparent);color:var(--iw-text);cursor:pointer;padding:0}
 .iw-icon-btn svg{width:22px;height:22px}
 .iw-stagewrap{position:relative;container-type:size;display:grid;place-items:center;min-height:0;min-width:0;margin:6px 0}
+.iw-fit:focus{outline:none}.iw-summary h2:focus{outline:none}
 .iw-fit{position:relative;width:min(100cqw,calc(100cqh * var(--iw-ar)));aspect-ratio:var(--iw-ar);max-width:560px}
 .iw-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:72px}
 .iw-hint{color:var(--iw-muted);font-size:14px;font-weight:600;min-width:0}

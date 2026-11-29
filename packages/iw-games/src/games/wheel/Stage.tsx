@@ -13,6 +13,7 @@ const css = /* css */ `
 .iw-wheel-disc{transform-origin:110px 110px;transform:rotate(var(--angle,0deg));transition:transform var(--spin,0ms) cubic-bezier(.14,.62,.12,1)}
 .iw-wheel-disc[data-idle="1"]{animation:iw-wheel-idle 2.4s ease-in-out infinite}
 @keyframes iw-wheel-idle{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+.iw-root[data-iw-reduced="1"] .iw-wheel-disc,.iw-root[data-iw-pace="calm"] .iw-wheel-disc{transition:none!important;animation:none!important}
 .iw-wheel-label{font:800 8.5px ui-rounded,system-ui,sans-serif;letter-spacing:.02em}
 .iw-wheel-bulb{animation:iw-wheel-bulb 1s steps(1) infinite}
 .iw-wheel-bulb:nth-of-type(even){animation-delay:.5s}
@@ -94,7 +95,9 @@ export function WheelStage({
           data-idle={!spun && pace === 'normal' ? 1 : 0}
           style={
             {
-              ['--angle' as string]: spun ? `${plan.finalAngle}deg` : '0deg',
+              ['--angle' as string]: spun
+                ? `${pace === 'normal' ? plan.finalAngle : plan.finalAngle % 360}deg`
+                : '0deg',
               ['--spin' as string]: `${spinMs}ms`,
             } as CSSProperties
           }
