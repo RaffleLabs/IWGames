@@ -26,17 +26,7 @@ const css = /* css */ `
 
 const letter = (n: number) => 'BINGO'[Math.floor((n - 1) / 15)]!;
 
-export function BingoStage({
-  plan,
-  tiers,
-  config,
-  skin,
-  interactive,
-  pace,
-  sfx,
-  onStart,
-  onDone,
-}: StageProps<BingoPlan>) {
+export function BingoStage({ plan, skin, interactive, pace, sfx, onStart, onDone }: StageProps<BingoPlan>) {
   const steps = useSteps({
     total: CALLS,
     interactive,
