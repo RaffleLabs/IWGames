@@ -175,7 +175,7 @@ function App() {
         </div>
       </div>
       <div style={{ position: 'relative', minHeight: 0, display: 'grid', placeItems: 'center' }}>
-        <div style={{ width: '100%', height: '100%', maxWidth: 480, position: 'relative' }}>
+        <div style={{ width: '100%', height: '100%', position: 'relative' }}>
           {results && (
             <InstantWinGame
               key={`${run}-${game}-${skin}`}
