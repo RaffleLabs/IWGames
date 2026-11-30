@@ -8,7 +8,7 @@ import { PinataStage } from './Stage';
 export const pinataDefinition: GameDefinition<PinataPlan> = {
   id: 'pinata',
   name: 'Piñata',
-  hint: 'Tap until it bursts. Every tap counts the same.',
+  hint: 'Tap until it bursts.',
   aspect: 0.85,
   mascot: 'sweet',
   skins: pinataSkins,

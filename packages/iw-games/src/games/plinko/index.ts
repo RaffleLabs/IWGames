@@ -8,7 +8,7 @@ import { PlinkoStage } from './Stage';
 export const plinkoDefinition: GameDefinition<PlinkoPlan> = {
   id: 'plinko',
   name: 'Plinko',
-  hint: 'Carry the ball, let go and watch it land.',
+  hint: 'Carry the ball and let it go.',
   aspect: 0.8,
   mascot: 'coin',
   skins: plinkoSkins,

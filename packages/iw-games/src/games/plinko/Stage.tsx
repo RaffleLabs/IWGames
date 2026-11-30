@@ -136,7 +136,7 @@ export function PlinkoStage({
         );
       }
       // The scripted route: start, the peg struck on each row, then the slot.
-      const points: { x: number; y: number }[] = [{ x: W / 2, y: 20 }];
+      const points: { x: number; y: number }[] = [{ x: W / 2, y: 30 }];
       let k = 0;
       for (let r = 0; r < rows; r++) {
         points.push({ x: pegX(r, k), y: PEG_TOP + r * dy - pegR - ballR });
@@ -190,7 +190,7 @@ export function PlinkoStage({
           if (elapsed < 0) {
             // Waiting: the ball follows the player's finger along the top, with a little bob.
             from += (s.aim - from) * 0.3;
-            ball.position.set(from, 22 + (s.instant ? 0 : Math.sin(now / 300) * 3));
+            ball.position.set(from, 30 + (s.instant ? 0 : Math.sin(now / 300) * 3));
           } else {
             let hop = ends.findIndex((e) => elapsed < e);
             if (hop === -1) hop = ends.length - 1;

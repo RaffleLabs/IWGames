@@ -8,7 +8,7 @@ import { SlotsStage } from './Stage';
 export const slotsDefinition: GameDefinition<SlotsPlan> = {
   id: 'slots',
   name: 'Slots',
-  hint: 'Spin, then stop each reel. A full line wins.',
+  hint: 'Spin for a full line to win.',
   aspect: 1.12,
   mascot: 'cherry',
   skins: slotsSkins,

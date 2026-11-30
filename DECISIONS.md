@@ -164,7 +164,8 @@ Each entry is a choice made during the overnight build that you may want to reve
 50. **Slots was redrawn as a slot machine**: white reel strips, one full row with half-rows above and below,
     shaded drum edges, a metal window frame, a marquee and base with chasing bulbs. The lever was removed.
     Reels stop quickly by themselves (STOP still brings the next stop forward).
-51. **Whack-a-Mole starts by itself** after 0.7s so there is something to hit; they stay up longer; every tap
+51. **Whack-a-Mole shows one peeking out of a hole while it waits** (the round still starts on the first
+    tap, and that tap can bonk the one peeking); they stay up longer; every tap
     swings a wooden hammer drawn in the page (it answers the finger at once) and a bonk shows "BONK!".
 52. **A real bug behind "Whack-a-Mole is buggy":** three canvas games registered their own CSS under one
     shared style name. React keeps one style per name, so whichever game was shown second on a page lost its
@@ -176,3 +177,17 @@ Each entry is a choice made during the overnight build that you may want to reve
 54. **The reveal-all list was calmed down**: rows simply appear one after another, wins in gold and losses
     small and muted; no placeholders, shimmer, flipping, progress bar or per-loss sound. Decision 41 otherwise
     stands.
+
+## Added by the screen-size pass (30 November)
+
+55. **One centred column on wide screens.** The top bar, title, game, hint and result card share a column
+    that is 620px wide by default and grows to 860px on a tall monitor, so nothing is stranded at the edges.
+56. **Side-by-side on short, wide screens** (a phone on its side, a wide embed): the game takes the full
+    height on the left; the ticket count, total, hint, "Reveal all" and the result card sit in a column on
+    the right. The reveal-all list puts the total on the left and the list on the right.
+57. **Layout follows the game's own box, not the browser window**, so it behaves the same embedded in a page
+    section as it does full screen. (This needed one extra wrapper element, `.iw-layout`.)
+58. **The title always fits on one line** (it shrinks to fit) and shows only when the box is 780px or taller.
+59. **On phones 360px wide or less the result card drops its picture** so "YOU WON!" and the prize fit.
+60. **Every game is tested at eight sizes** (320x568 up to 1920x1080, portrait and landscape): the game gets
+    at least half the shorter side, nothing is cut off, nothing scrolls. `e2e/viewports.spec.ts`.

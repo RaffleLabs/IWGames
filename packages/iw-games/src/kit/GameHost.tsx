@@ -471,105 +471,113 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
       <style href="iw-kit" precedence="iw">
         {kitCss}
       </style>
-      <div className="iw-bar">
-        <span className="iw-pill" data-iw-progress>
-          Ticket <b>{results.length ? Math.min(s.index + 1, results.length) : 0}</b> / {results.length}
-        </span>
-        <span className="iw-pill" data-iw-total key={total.count} data-bump={total.count > 0 ? 1 : 0}>
-          <Icon name="trophy" />{' '}
-          <span>
-            Won <b>{total.count === 0 ? '0' : total.label}</b>
+      <div className="iw-layout">
+        <div className="iw-bar">
+          <span className="iw-pill" data-iw-progress>
+            Ticket <b>{results.length ? Math.min(s.index + 1, results.length) : 0}</b> / {results.length}
           </span>
-        </span>
-        <span className="iw-spacer" />
-        {config.sound && (
-          <button
-            type="button"
-            className="iw-icon-btn"
-            aria-pressed={!muted}
-            aria-label={muted ? 'Sound off. Turn sound on' : 'Sound on. Turn sound off'}
-            data-iw-sound={muted ? 'off' : 'on'}
-            onClick={() => {
-              sound.setMuted(!muted);
-              setMuted(!muted);
-              sound.play('tap');
-            }}
-          >
-            <Icon name={muted ? 'soundOff' : 'soundOn'} />
-          </button>
-        )}
-      </div>
+          <span className="iw-pill" data-iw-total key={total.count} data-bump={total.count > 0 ? 1 : 0}>
+            <Icon name="trophy" />{' '}
+            <span>
+              Won <b>{total.count === 0 ? '0' : total.label}</b>
+            </span>
+          </span>
+          <span className="iw-spacer" />
+          {config.sound && (
+            <button
+              type="button"
+              className="iw-icon-btn"
+              aria-pressed={!muted}
+              aria-label={muted ? 'Sound off. Turn sound on' : 'Sound on. Turn sound off'}
+              data-iw-sound={muted ? 'off' : 'on'}
+              onClick={() => {
+                sound.setMuted(!muted);
+                setMuted(!muted);
+                sound.play('tap');
+              }}
+            >
+              <Icon name={muted ? 'soundOff' : 'soundOn'} />
+            </button>
+          )}
+        </div>
 
-      <div className="iw-heading" aria-hidden="true">
-        {titleLines(config.title ?? def.name).map((t, i) => (
-          <span key={i}>{t}</span>
-        ))}
-      </div>
+        <div
+          className="iw-heading"
+          aria-hidden="true"
+          style={{
+            ['--n' as string]: Math.max(...titleLines(config.title ?? def.name).map((t) => t.length)),
+          }}
+        >
+          {titleLines(config.title ?? def.name).map((t, i) => (
+            <span key={i}>{t}</span>
+          ))}
+        </div>
 
-      <div className="iw-stagewrap">
-        {load.status === 'loading' && (
-          <div className="iw-state" role="status">
-            <div className="iw-spinner" />
-            Loading your tickets…
-          </div>
-        )}
-        {load.status === 'error' && (
-          <div className="iw-state" role="alert">
-            <span>We couldn’t load your results. Your tickets are safe.</span>
-            {adapter && !props.results && setupOk && fetched.status === 'error' && (
-              <button type="button" className="iw-btn" onClick={() => setAttempt((n) => n + 1)}>
-                Try again
-              </button>
-            )}
-          </div>
-        )}
-        {load.status === 'ready' && plan && ticket && s.phase !== 'summary' && s.phase !== 'title' && (
-          <div
-            ref={stageRef}
-            tabIndex={-1}
-            className="iw-fit"
-            data-iw-stage
-            data-odd={s.index % 2}
-            data-result={shown ? shown.displayed.kind : undefined}
-            style={{ ['--iw-ar' as string]: def.aspect }}
-          >
-            <Stage
-              key={`${ticket.ticketId}:${s.loop}`}
-              plan={plan}
-              tiers={tiers}
-              config={config}
-              skin={skin}
-              theme={theme}
-              interactive={mode === 'play' && !s.all && s.phase === 'play'}
-              pace={pace}
-              sfx={sfx}
-              onStart={onStart}
-              onDone={onDone}
+        <div className="iw-stagewrap">
+          {load.status === 'loading' && (
+            <div className="iw-state" role="status">
+              <div className="iw-spinner" />
+              Loading your tickets…
+            </div>
+          )}
+          {load.status === 'error' && (
+            <div className="iw-state" role="alert">
+              <span>We couldn’t load your results. Your tickets are safe.</span>
+              {adapter && !props.results && setupOk && fetched.status === 'error' && (
+                <button type="button" className="iw-btn" onClick={() => setAttempt((n) => n + 1)}>
+                  Try again
+                </button>
+              )}
+            </div>
+          )}
+          {load.status === 'ready' && plan && ticket && s.phase !== 'summary' && s.phase !== 'title' && (
+            <div
+              ref={stageRef}
+              tabIndex={-1}
+              className="iw-fit"
+              data-iw-stage
+              data-odd={s.index % 2}
+              data-result={shown ? shown.displayed.kind : undefined}
+              style={{ ['--iw-ar' as string]: def.aspect }}
+            >
+              <Stage
+                key={`${ticket.ticketId}:${s.loop}`}
+                plan={plan}
+                tiers={tiers}
+                config={config}
+                skin={skin}
+                theme={theme}
+                interactive={mode === 'play' && !s.all && s.phase === 'play'}
+                pace={pace}
+                sfx={sfx}
+                onStart={onStart}
+                onDone={onDone}
+              />
+            </div>
+          )}
+          {shown && shownTier && pace !== 'calm' && (
+            <Celebration
+              key={shown.ticket.ticketId}
+              seed={shown.ticket.ticketId}
+              intensity={intensityFor(shownTier.rank, tiers.length)}
+              palette={theme.palette}
             />
-          </div>
-        )}
-        {shown && shownTier && pace !== 'calm' && (
-          <Celebration
-            key={shown.ticket.ticketId}
-            seed={shown.ticket.ticketId}
-            intensity={intensityFor(shownTier.rank, tiers.length)}
-            palette={theme.palette}
-          />
-        )}
-      </div>
+          )}
+        </div>
 
-      <div className="iw-foot">
-        <span className="iw-hint">{s.phase === 'play' && mode === 'play' && !s.all ? def.hint : ' '}</span>
-        {revealAllVisible && s.phase === 'play' && (
-          <button type="button" className="iw-btn" data-kind="ghost" onClick={revealAll} data-iw-reveal-all>
-            Reveal all
-          </button>
-        )}
-        {config.poweredBy && (
-          <span className="iw-powered">
-            Powered by <b>RaffleLabs</b>
-          </span>
-        )}
+        <div className="iw-foot">
+          <span className="iw-hint">{s.phase === 'play' && mode === 'play' && !s.all ? def.hint : ' '}</span>
+          {revealAllVisible && s.phase === 'play' && (
+            <button type="button" className="iw-btn" data-kind="ghost" onClick={revealAll} data-iw-reveal-all>
+              Reveal all
+            </button>
+          )}
+          {config.poweredBy && (
+            <span className="iw-powered">
+              Powered by <b>RaffleLabs</b>
+            </span>
+          )}
+        </div>
       </div>
       {shown && mode === 'play' && !reduced && stamped !== s.index && (
         // A big stamp across the game for a moment, so win or no win cannot be missed. It clears by

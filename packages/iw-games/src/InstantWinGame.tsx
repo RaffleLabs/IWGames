@@ -38,26 +38,28 @@ function Shell({ props, problem, onRetry }: { props: GameProps; problem?: string
       <style href="iw-kit" precedence="iw">
         {kitCss}
       </style>
-      <div className="iw-bar" />
-      <div className="iw-heading" />
-      <div className="iw-stagewrap">
-        {problem ? (
-          <div className="iw-state" role="alert">
-            <span>{problem}</span>
-            {onRetry && (
-              <button type="button" className="iw-btn" onClick={onRetry}>
-                Try again
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="iw-state" role="status">
-            <div className="iw-spinner" />
-            Loading game…
-          </div>
-        )}
+      <div className="iw-layout">
+        <div className="iw-bar" />
+        <div className="iw-heading" />
+        <div className="iw-stagewrap">
+          {problem ? (
+            <div className="iw-state" role="alert">
+              <span>{problem}</span>
+              {onRetry && (
+                <button type="button" className="iw-btn" onClick={onRetry}>
+                  Try again
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="iw-state" role="status">
+              <div className="iw-spinner" />
+              Loading game…
+            </div>
+          )}
+        </div>
+        <div className="iw-foot" />
       </div>
-      <div className="iw-foot" />
     </div>
   );
 }

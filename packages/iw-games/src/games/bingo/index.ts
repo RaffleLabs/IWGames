@@ -8,7 +8,7 @@ import { BingoStage } from './Stage';
 export const bingoDefinition: GameDefinition<BingoPlan> = {
   id: 'bingo',
   name: 'Bingo',
-  hint: 'Call the numbers and stamp your card.',
+  hint: 'Call the numbers. A full line wins.',
   aspect: 0.78,
   mascot: 'clover',
   skins: bingoSkins,

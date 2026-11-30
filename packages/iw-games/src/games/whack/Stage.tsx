@@ -39,7 +39,14 @@ const starShape = (outer: number, inner: number, spikes = 10) =>
   }).flat();
 
 /** A tap on a hole: when, and whether one of them was up to be bonked. */
-type Whack = { hole: number; at: number; hit: boolean };
+type Whack = { hole: number; at: number; hit: boolean; peek?: boolean };
+
+/** Before the round one of them peeks out of a hole at a time, so there is always something to bonk. */
+const peek = (now: number) => {
+  const k = Math.floor(now / 1100);
+  const local = now - k * 1100;
+  return { hole: (k * 4) % HOLES, up: Math.min(clamp01(local / 140), clamp01((950 - local) / 140)) };
+};
 type WhackScene = Scene & { startAt: number | null; whacks: Whack[]; instant: boolean };
 
 export function WhackStage({
@@ -142,6 +149,17 @@ export function WhackStage({
             let up = 0;
             let bonk = 0;
             let dizzy = false;
+            if (t < 0 && !s.instant) {
+              const idle = peek(now);
+              if (idle.hole === hole) up = idle.up;
+            }
+            // The one that was peeking when the round began, if the first tap bonked it.
+            const first = s.whacks[0];
+            if (first?.peek && first.hole === hole && t >= 0 && t < 480) {
+              dizzy = true;
+              bonk = Math.max(0, 1 - t / 260);
+              up = clamp01(1 - (t - 320) / 160);
+            }
             for (const pop of plan.pops) {
               if (pop.hole !== hole || t < pop.at || t > pop.at + pop.up) continue;
               const local = t - pop.at;
@@ -197,28 +215,24 @@ export function WhackStage({
   // The hammer: one swing per tap, drawn over the hole that was tapped.
   const [swings, setSwings] = useState<{ id: number; hole: number; hit: boolean }[]>([]);
   const swingId = useRef(0);
-  // The round starts by itself after a moment, so there is something to hit straight away.
-  const { step, advance } = steps;
-  useEffect(() => {
-    if (!interactive || pace !== 'normal' || step > 0) return;
-    const t = setTimeout(() => advance(), 700);
-    return () => clearTimeout(t);
-  }, [interactive, pace, step, advance]);
-
   const tap = (hole: number) => {
     if (!interactive) return;
+    // The round starts with the first tap, so that tap lands at time zero. It can bonk the one that
+    // was peeking out while the game waited.
+    const waiting = steps.step === 0 && startAt.current === null;
+    const idle = peek(performance.now());
     if (steps.step === 0) steps.advance();
     else steps.touch();
-    // The round starts with the first tap, so that tap lands at time zero.
     const at = startAt.current === null ? 0 : performance.now() - startAt.current;
     // Generous on purpose: one that is on its way up or down still counts as bonked.
-    const hit =
-      at < plan.finale.at &&
-      plan.pops.some((pop) => pop.hole === hole && at >= pop.at - 60 && at <= pop.at + pop.up + 60);
+    const hit = waiting
+      ? pace === 'normal' && idle.hole === hole && idle.up > 0.15
+      : at < plan.finale.at &&
+        plan.pops.some((pop) => pop.hole === hole && at >= pop.at - 60 && at <= pop.at + pop.up + 60);
     sfx(hit ? 'whack' : 'tap');
     setSwings((list) => [...list.slice(-3), { id: ++swingId.current, hole, hit }]);
     {
-      whacks.current.push({ hole, at, hit });
+      whacks.current.push({ hole, at, hit, peek: waiting && hit });
       if (whacks.current.length > 40) whacks.current.splice(0, whacks.current.length - 40);
     }
   };
