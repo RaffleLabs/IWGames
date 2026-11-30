@@ -159,7 +159,9 @@ export function usePixiScene<S extends Scene>(
         tick(performance.now());
         setStatus('ready');
         setBuilt((n) => n + 1);
-      } catch {
+      } catch (e) {
+        // The game still gives its result without the canvas; say why it is missing.
+        console.warn('[iw-games] canvas unavailable', e);
         if (!cancelled) setStatus('failed');
       }
     })();

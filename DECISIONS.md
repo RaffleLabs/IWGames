@@ -126,3 +126,29 @@ Each entry is a choice made during the overnight build that you may want to reve
     appears, and a key still held from playing the game used to dismiss it before it could be read.
 44. **Result card, title screen and list rows use the illustrated prize symbol** in place of the trophy
     icon; each new ticket's stage eases in.
+
+## Added by the interaction pass (30 November)
+
+45. **Every game got hands-on controls and physical feedback, all inside the fairness rules.** Each new
+    control can only start the reveal or bring its next step forward; `e2e/interaction.spec.ts` proves the
+    forced result survives every way of using them.
+    - **Prize Machine:** the reels loop until stopped. STOP (or a tap on the reels) stops the next reel, left
+      to right; left alone, they stop by themselves. A lever can be pulled to spin. Lights chase, the cabinet
+      knocks as each reel lands, sparks fly from a winning line. No reel ever slows down "nearly" on a symbol:
+      every stop uses the same fixed deceleration.
+    - **Gems:** tiles shatter, the gem flies to a tray of six that fills in pick order. The tray deliberately
+      shows no "2 of 3" meter: counting towards a match would dress a loss up as a near-miss.
+    - **Spin the Wheel:** the wheel can be taken hold of and turned; letting go spins it. How far or fast it
+      was turned changes nothing. The landing has no overshoot (an overshoot past a segment edge would be a
+      near-miss).
+    - **Peg Drop:** the ball can be carried along the top and let go; a chute rolls it to the first peg, so the
+      route through the pegs is the planned one from any starting point.
+    - **Bingo:** a called number on the card is marked at once; the ink goes on when the player taps the
+      square, or by itself after about a second. Nothing waits on the tap.
+    - **Piñata:** a stick swings in from the side that was tapped, sweets shake loose on every hit.
+    - **Mole Madness:** a mallet comes down wherever the player taps, with a flash on a bonk and dust on a miss.
+    - **Scratch Card:** a coin follows the finger and foil dust comes away.
+46. **Phones buzz briefly on hits and reveals** (`navigator.vibrate`, where supported; never in previews or
+    with reduced motion).
+47. **If the canvas cannot start, the reason is logged** (`[iw-games] canvas unavailable`) so an integrator can
+    see why; the game still gives its result.

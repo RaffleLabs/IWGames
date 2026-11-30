@@ -118,6 +118,13 @@ serve `dist/iw-games/` at `/iw-games/` (or set `assetBase`).
 result card, title screen and ticket-to-ticket transition were polished. See `DECISIONS.md` items 41 to 44.
 The shared kit is now 38 KB of its 40 KB budget, so the next kit feature needs to make room first.
 
+## Interaction pass (30 November)
+
+All eight games were made more hands-on: stop-per-reel and a lever on Prize Machine, a gem tray and
+shattering tiles on Gems, a wheel that can be turned by hand, a ball that can be carried on Peg Drop,
+tap-to-stamp Bingo, a swinging stick on Piñata, a mallet on Mole Madness, a scratching coin on Scratch Card.
+See `DECISIONS.md` items 45 to 47 and `e2e/interaction.spec.ts`.
+
 ## Known issues and what's next
 
 - No error boundary around a game chunk that fails to load (a remount retries; there is no "Try again" button).

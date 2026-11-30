@@ -12,6 +12,8 @@ sign.
 the plan; whacking every critter, none of them, or nothing at all gives the same result. The hint text says so:
 "Tap away for fun. Your result pops up at the end."
 
+Hands-on feedback: a mallet comes down wherever the player taps, with a flash when one of them is bonked and a puff of dust on a miss. There is still no count of bonks.
+
 ## Config options
 
 All games share the operator config (`gameConfigSchema`): `skin`, `brandColor`, `colorMode`, `titleScreen`, `title`,

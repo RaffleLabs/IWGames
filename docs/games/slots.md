@@ -7,6 +7,8 @@
 Three reels (or five: `reels: 5`), three rows visible, one payline across the middle. The player taps **SPIN**; reels
 stop left to right, and a full payline of one prize symbol wins. Idle for 3.5 seconds and it spins itself.
 
+Hands-on controls: SPIN (or pulling the lever) starts the reels looping. STOP, or a tap on the reels, stops the next reel, left to right; left alone, the reels stop by themselves in turn. Stopping early only brings a stop forward: where each reel lands was fixed by the plan, and every stop uses the same deceleration.
+
 ## Config options
 
 All games share the operator config (`gameConfigSchema`): `skin`, `brandColor`, `colorMode`, `titleScreen`, `title`,

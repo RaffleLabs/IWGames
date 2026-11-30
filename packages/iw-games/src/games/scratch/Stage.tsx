@@ -24,6 +24,14 @@ const css = /* css */ `
 .iw-fleck{position:absolute;left:50%;top:50%;width:9%;height:9%;border-radius:2px;background:#e9edf2;pointer-events:none;animation:iw-fleck .5s ease-out both}
 @keyframes iw-fleck{from{transform:translate(-50%,-50%) rotate(0);opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(200deg);opacity:0}}
 .iw-scratch-actions{display:flex;justify-content:center}
+.iw-scratch-coin{position:absolute;left:0;top:0;width:15%;aspect-ratio:1;margin:-7.5%;border-radius:50%;z-index:3;pointer-events:none;background:radial-gradient(circle at 34% 28%,#fff6c9,var(--iw-gold) 55%,color-mix(in oklab,var(--iw-gold) 60%,#000));box-shadow:inset 0 0 0 3px rgba(255,255,255,.35),0 6px 10px rgba(0,0,0,.45);opacity:0;transition:opacity .15s}
+.iw-scratch-coin[data-on="1"]{opacity:1}
+.iw-scratch-dust{position:absolute;left:0;top:0;width:2.6%;aspect-ratio:1;border-radius:1px;z-index:2;pointer-events:none;background:var(--dust);animation:iw-scratch-dust .55s ease-in both}
+@keyframes iw-scratch-dust{from{transform:translate(var(--x),var(--y)) rotate(0);opacity:1}to{transform:translate(calc(var(--x) + var(--dx)),calc(var(--y) + var(--dy))) rotate(300deg);opacity:0}}
+.iw-scratch-twinkle{position:absolute;left:10%;top:8%;width:24%;height:24%;pointer-events:none;background:#fff;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:iw-scratch-twinkle .7s .1s ease-out both}
+@keyframes iw-scratch-twinkle{0%{transform:scale(0);opacity:0}40%{transform:scale(1) rotate(40deg);opacity:1}100%{transform:scale(0) rotate(90deg);opacity:0}}
+.iw-scratch-cell[data-match="1"]{animation:iw-scratch-hop .5s calc(var(--n)*90ms) cubic-bezier(.3,1.5,.5,1) both}
+@keyframes iw-scratch-hop{40%{transform:translateY(-10%) scale(1.1)}}
 `;
 
 const RES = 128;
@@ -91,6 +99,32 @@ export function ScratchStage({
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const coverage = useRef<Set<number>[]>(Array.from({ length: PANELS }, () => new Set<number>()));
   const lastScratch = useRef(0);
+  // Under the finger: a coin doing the scratching, and bits of foil coming away. Both are moved
+  // directly (no re-render), so scratching stays smooth on slow phones.
+  const coin = useRef<HTMLSpanElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const dustAt = useRef(0);
+  const dustN = useRef(0);
+  const lift = () => coin.current?.setAttribute('data-on', '0');
+  const follow = (x: number, y: number, now: number) => {
+    const el = card.current;
+    if (!el || pace !== 'normal') return;
+    const r = el.getBoundingClientRect();
+    const px = x - r.left;
+    const py = y - r.top;
+    if (coin.current) {
+      coin.current.style.transform = `translate(${px}px,${py}px)`;
+      coin.current.setAttribute('data-on', '1');
+    }
+    if (now - dustAt.current < 45 || el.querySelectorAll('.iw-scratch-dust').length > 16) return;
+    dustAt.current = now;
+    const n = dustN.current++;
+    const bit = document.createElement('span');
+    bit.className = 'iw-scratch-dust';
+    bit.style.cssText = `--x:${px}px;--y:${py}px;--dx:${Math.cos(n * 2.4) * 26}px;--dy:${22 + (n % 5) * 9}px;--dust:${n % 2 ? skin.look.foilA : skin.look.foilB}`;
+    bit.addEventListener('animationend', () => bit.remove());
+    el.append(bit);
+  };
 
   // Foil: drawn straight away, then repainted from the picture when it arrives. A panel the player
   // has already started scratching is left alone, so the picture never "heals" their scratches.
@@ -160,6 +194,7 @@ export function ScratchStage({
           coverage.current[i]!.add(gy * GRID + gx);
     steps.touch();
     const now = performance.now();
+    follow(e.clientX, e.clientY, now);
     if (now - lastScratch.current > 80) {
       lastScratch.current = now;
       sfx('scratch');
@@ -175,7 +210,16 @@ export function ScratchStage({
       <style href="iw-scratch" precedence="iw">
         {css}
       </style>
-      <div className="iw-scratch-card iw-panel" onPointerDown={scratchAt} onPointerMove={scratchAt}>
+      <div
+        ref={card}
+        className="iw-scratch-card iw-panel"
+        onPointerDown={scratchAt}
+        onPointerMove={scratchAt}
+        onPointerUp={lift}
+        onPointerLeave={lift}
+        onPointerCancel={lift}
+      >
+        <span ref={coin} className="iw-scratch-coin" data-on="0" aria-hidden="true" />
         {plan.cells.map((cell, i) => {
           const isOpen = open.includes(i);
           const sym = cellSymbol(cell, tiers, skin, config);
@@ -191,6 +235,7 @@ export function ScratchStage({
               data-panel={i}
               data-open={isOpen ? 1 : 0}
               data-match={matched !== null ? (isMatch ? 1 : 0) : undefined}
+              style={{ ['--n' as string]: i % 3 }}
               aria-label={
                 isOpen
                   ? `Panel ${i + 1}: ${label}${isMatch ? ', match' : ''}`
@@ -213,6 +258,7 @@ export function ScratchStage({
                     }}
                   />
                 ))}
+              {isOpen && pace === 'normal' && !allOpen && <span className="iw-scratch-twinkle" />}
               {isMatch && (
                 <span className="iw-scratch-tick" aria-hidden="true">
                   ✓

@@ -30,6 +30,16 @@ const css = /* css */ `
 .iw-wheel-go:active{transform:translate(-50%,-50%) scale(.94)}
 .iw-wheel-go:disabled{opacity:1}
 .iw-wheel-go[data-idle="1"]{animation:iw-wheel-pulse 1.2s ease-in-out infinite}
+.iw-wheel-grab{position:absolute;inset:0;border-radius:50%;touch-action:none;cursor:grab}
+.iw-wheel-grab[data-held="1"]{cursor:grabbing}
+.iw-wheel[data-spinning="1"] .iw-wheel-bulb{animation-duration:.22s}
+.iw-wheel[data-spinning="1"] .iw-wheel-bulb:nth-of-type(even){animation-delay:.11s}
+.iw-wheel[data-landed="win"] .iw-wheel-bulb{animation:iw-wheel-hit .35s ease-in-out infinite;fill:var(--iw-gold)}
+.iw-wheel[data-landed] .iw-wheel-pointer{animation:iw-wheel-nod .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes iw-wheel-nod{0%{transform:rotate(-14deg)}100%{transform:rotate(0)}}
+.iw-wheel-spark{position:absolute;left:50%;top:9%;width:5%;height:5%;margin:-2.5%;background:var(--iw-gold);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);pointer-events:none;animation:iw-wheel-spark .8s ease-out both}
+.iw-wheel-spark:nth-child(odd){background:#fff}
+@keyframes iw-wheel-spark{from{transform:translate(0,0) scale(1.4) rotate(0);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(.3) rotate(220deg);opacity:0}}
 @keyframes iw-wheel-pulse{0%,100%{box-shadow:0 0 18px -2px var(--iw-glow),0 0 0 0 var(--iw-glow)}50%{box-shadow:0 0 18px -2px var(--iw-glow),0 0 0 10px transparent}}
 `;
 
@@ -68,7 +78,16 @@ export function WheelStage({
   const angle = useRef<number | null>(null);
   if (spun && angle.current === null)
     angle.current = pace === 'normal' ? plan.finalAngle : plan.finalAngle % 360;
-  const spinMs = pace === 'normal' ? plan.duration : pace === 'quick' ? 150 : 0;
+  const spinMs = !spun ? 0 : pace === 'normal' ? plan.duration : pace === 'quick' ? 150 : 0;
+  // Before the spin the player can take hold of the wheel and turn it. Letting go spins it. How far
+  // or how fast they turned it changes nothing: the wheel always travels on to the planned angle.
+  const [turned, setTurned] = useState(0);
+  const grab = useRef<{ from: number; base: number; el: HTMLElement } | null>(null);
+  const [held, setHeld] = useState(false);
+  const bearing = (e: { clientX: number; clientY: number }, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    return (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI;
+  };
   const symbols = tierSymbolMap(tiers, skin, config);
   const landed = segmentAt(plan.finalAngle, n);
   const top = tiers[0]!.id;
@@ -92,8 +111,14 @@ export function WheelStage({
   }, [spun, pace, plan.duration, sfx]);
 
   const spinning = spun && !steps.done && pace === 'normal';
+  const landedOn = plan.segments[landed]!;
   return (
-    <div className="iw-wheel" data-spinning={spinning ? 1 : 0} data-iw-wheel>
+    <div
+      className="iw-wheel"
+      data-spinning={spinning ? 1 : 0}
+      data-landed={steps.done ? ('tier' in landedOn ? 'win' : 'lose') : undefined}
+      data-iw-wheel
+    >
       <style href="iw-wheel" precedence="iw">
         {css}
       </style>
@@ -116,10 +141,10 @@ export function WheelStage({
       {/* The disc is its own element so the spin is a compositor-only transform: nothing is repainted. */}
       <div
         className="iw-wheel-disc"
-        data-idle={!spun && pace === 'normal' ? 1 : 0}
+        data-idle={!spun && pace === 'normal' && !held && turned === 0 ? 1 : 0}
         style={
           {
-            ['--angle' as string]: spun ? `${angle.current}deg` : '0deg',
+            ['--angle' as string]: spun ? `${angle.current}deg` : `${turned}deg`,
             ['--spin' as string]: `${spinMs}ms`,
           } as CSSProperties
         }
@@ -212,6 +237,53 @@ export function WheelStage({
           <circle cx={C} cy="9" r="3.5" fill="var(--iw-base)" />
         </g>
       </svg>
+      {interactive && !spun && (
+        <div
+          className="iw-wheel-grab"
+          data-held={held ? 1 : 0}
+          onPointerDown={(e) => {
+            const el = e.currentTarget;
+            el.setPointerCapture?.(e.pointerId);
+            grab.current = { from: bearing(e, el), base: turned, el };
+            setHeld(true);
+            steps.touch();
+          }}
+          onPointerMove={(e) => {
+            const g = grab.current;
+            if (!g) return;
+            let d = bearing(e, g.el) - g.from;
+            if (d > 180) d -= 360;
+            if (d < -180) d += 360;
+            g.from += d;
+            g.base += d;
+            setTurned(g.base);
+          }}
+          onPointerUp={() => {
+            if (!grab.current) return;
+            grab.current = null;
+            setHeld(false);
+            if (steps.advance()) sfx('tap');
+          }}
+          onPointerCancel={() => {
+            grab.current = null;
+            setHeld(false);
+          }}
+        />
+      )}
+      {steps.done &&
+        pace === 'normal' &&
+        'tier' in landedOn &&
+        Array.from({ length: 12 }, (_, i) => (
+          <span
+            key={i}
+            className="iw-wheel-spark"
+            style={{
+              ['--dx' as string]: `${Math.cos((i / 12) * Math.PI * 2) * (500 + (i % 3) * 220)}%`,
+              ['--dy' as string]: `${Math.sin((i / 12) * Math.PI * 2) * (500 + (i % 3) * 220)}%`,
+              animationDelay: `${(i % 4) * 40}ms`,
+            }}
+          />
+        ))}
       <button
         type="button"
         className="iw-btn iw-wheel-go"

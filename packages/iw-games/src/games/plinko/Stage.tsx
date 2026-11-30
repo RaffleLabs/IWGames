@@ -21,7 +21,16 @@ const PEG_TOP = 90;
 const PEG_BOTTOM = 500;
 const SLOT_Y = 560;
 
-type PlinkoScene = Scene & { dropAt: number | null; instant: boolean; done: boolean };
+type PlinkoScene = Scene & {
+  dropAt: number | null;
+  instant: boolean;
+  done: boolean;
+  /** Where along the top the player is holding the ball (logical x). */
+  aim: number;
+};
+/** The ball can be carried anywhere along the top; the chute then rolls it to the first peg. */
+const AIM_MIN = 90;
+const AIM_MAX = W - 90;
 
 export function PlinkoStage({
   plan,
@@ -46,6 +55,7 @@ export function PlinkoStage({
   });
   const host = useRef<HTMLDivElement>(null);
   const dropAt = useRef<number | null>(null);
+  const aim = useRef(W / 2);
   const sfxRef = useRef(sfx);
   sfxRef.current = sfx;
   const landed = landingSlot(plan.path);
@@ -73,11 +83,21 @@ export function PlinkoStage({
           .fill(col(skin.look.board))
           .stroke({ width: 5, color: p.highlight }),
       );
+      // The chute: two rails that lead the ball to the first peg wherever it is let go.
+      app.stage.addChild(
+        new PIXI.Graphics()
+          .moveTo(46, 44)
+          .lineTo(W / 2 - 34, PEG_TOP - 26)
+          .moveTo(W - 46, 44)
+          .lineTo(W / 2 + 34, PEG_TOP - 26)
+          .stroke({ width: 7, color: p.highlight, cap: 'round' }),
+      );
       // Slots.
       const glowBin = new PIXI.Graphics()
         .roundRect(slotX(landed) - dx / 2 + 3, SLOT_Y - 26, dx - 6, 110, 12)
         .stroke({ width: 6, color: p.text });
       glowBin.alpha = 0;
+      const bins: (import('pixi.js').Container | null)[] = [];
       plan.slots.forEach((s, i) => {
         const isTop = 'tier' in s && s.tier === tiers[0]!.id;
         const bin = new PIXI.Graphics()
@@ -85,6 +105,7 @@ export function PlinkoStage({
           .fill('tier' in s ? (isTop ? p.gold : p.highlight) : p.base)
           .stroke({ width: 2, color: 'tier' in s ? p.base : p.line });
         app.stage.addChild(bin);
+        bins.push(null);
         if ('tier' in s) {
           const id = symbols.get(s.tier)!;
           const icon = app.sprite(
@@ -94,6 +115,7 @@ export function PlinkoStage({
           );
           icon.position.set(slotX(i), SLOT_Y + 12);
           app.stage.addChild(icon);
+          bins[i] = icon;
         }
       });
       app.stage.addChild(glowBin);
@@ -133,18 +155,42 @@ export function PlinkoStage({
             .fill(0xffffff);
       const baseScale = ball.scale.x;
       ball.position.set(points[0]!.x, points[0]!.y);
+      // A short tail behind the falling ball.
+      const tail = [0.34, 0.24, 0.16, 0.09].map((alpha, i) => {
+        const g = new PIXI.Graphics().circle(0, 0, ballR * (0.86 - i * 0.14)).fill(col(skin.look.ball));
+        g.alpha = alpha;
+        g.visible = false;
+        app.stage.addChild(g);
+        return g;
+      });
+      const trail: { x: number; y: number }[] = [];
       app.stage.addChild(ball);
+      // What flies up out of the slot the ball lands in.
+      const isWin = 'tier' in plan.slots[landed]!;
+      const sparks = Array.from({ length: 12 }, (_, i) => {
+        const g = isWin
+          ? new PIXI.Graphics().poly([0, -9, 5, 0, 0, 9, -5, 0]).fill(i % 3 ? p.gold : 0xffffff)
+          : new PIXI.Graphics().circle(0, 0, 5).fill(p.muted);
+        g.visible = false;
+        app.stage.addChild(g);
+        return { g, vx: (i - 5.5) * 0.045, vy: -(0.32 + (i % 4) * 0.09) };
+      });
       let lastHop = -1;
+      let landAt = 0;
+      let from = W / 2;
 
       const s: PlinkoScene = {
         dropAt: null,
         instant: false,
         done: false,
+        aim: W / 2,
         frame(now) {
           const total = ends[ends.length - 1]!;
           const elapsed = s.dropAt === null ? -1 : s.instant ? total : Math.min(total, now - s.dropAt);
           if (elapsed < 0) {
-            ball.position.set(W / 2 + (s.instant ? 0 : Math.sin(now / 500) * 6), 20);
+            // Waiting: the ball follows the player's finger along the top, with a little bob.
+            from += (s.aim - from) * 0.3;
+            ball.position.set(from, 22 + (s.instant ? 0 : Math.sin(now / 300) * 3));
           } else {
             let hop = ends.findIndex((e) => elapsed < e);
             if (hop === -1) hop = ends.length - 1;
@@ -153,7 +199,8 @@ export function PlinkoStage({
             const a = points[hop]!;
             const b = points[hop + 1]!;
             const lift = hop === 0 ? 0 : hop === ends.length - 1 ? dy * 0.25 : dy * 0.5;
-            ball.x = a.x + (b.x - a.x) * (hop === 0 ? 0 : t);
+            // First hop: from wherever it was let go, down the chute to the first peg.
+            ball.x = hop === 0 ? from + (b.x - from) * t * t : a.x + (b.x - a.x) * t;
             ball.y = a.y + (b.y - a.y) * t * t - lift * 4 * t * (1 - t) * (1 - t);
             if (!skin.look.ballSymbol)
               ball.scale.set(
@@ -175,8 +222,37 @@ export function PlinkoStage({
           for (const row of pegs)
             for (const peg of row) {
               const scale = peg.hitAt < 0 ? 1 : 1 + 0.6 * Math.max(0, 1 - (now - peg.hitAt) / 220);
-              if (scale !== peg.scale) peg.g.scale.set((peg.scale = scale));
+              if (scale !== peg.scale) {
+                peg.g.scale.set((peg.scale = scale));
+                peg.g.tint = scale > 1.05 ? p.gold : 0xffffff;
+              }
             }
+          // Tail: where the ball was on the last few frames.
+          const falling = elapsed >= 0 && elapsed < total && !s.instant;
+          if (falling) {
+            trail.unshift({ x: ball.x, y: ball.y });
+            trail.length = Math.min(trail.length, 9);
+          } else trail.length = 0;
+          tail.forEach((g, i) => {
+            const at = trail[(i + 1) * 2];
+            g.visible = !!at;
+            if (at) g.position.set(at.x, at.y);
+          });
+          // Landing: the slot's prize jumps, the board takes a knock and sparks (or dust) fly up.
+          if (elapsed >= total && !landAt && !s.instant) landAt = now;
+          const since = landAt ? now - landAt : 1e9;
+          app.stage.y = since < 180 ? 5 * Math.sin((Math.PI * since) / 90) * (1 - since / 180) : 0;
+          const prize = bins[landed];
+          if (prize) prize.scale.set(since < 420 ? 1 + 0.5 * Math.sin((Math.PI * since) / 420) : 1);
+          for (const sp of sparks) {
+            sp.g.visible = since < 800;
+            if (!sp.g.visible) continue;
+            sp.g.position.set(
+              slotX(landed) + sp.vx * since,
+              SLOT_Y - 20 + sp.vy * since + 0.0009 * since * since,
+            );
+            sp.g.alpha = 1 - since / 800;
+          }
           glowBin.alpha = s.done ? (s.instant ? 1 : 0.6 + 0.4 * Math.sin(now / 150)) : 0;
         },
       };
@@ -193,10 +269,18 @@ export function PlinkoStage({
     const s = scene.current;
     if (!s) return;
     s.dropAt = dropAt.current;
+    s.aim = aim.current;
     s.instant = pace !== 'normal';
     s.done = steps.done;
   }, [steps.step, steps.done, pace, status, built, scene, sfx]);
 
+  const carry = (e: { clientX: number; currentTarget: HTMLElement }) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / Math.max(1, r.width)) * W;
+    aim.current = Math.min(AIM_MAX, Math.max(AIM_MIN, x));
+    if (scene.current) scene.current.aim = aim.current;
+    steps.touch();
+  };
   const slot = plan.slots[landed]!;
   const landedText =
     'tier' in slot ? (tiers.find((t) => t.id === slot.tier)?.name ?? 'a prize') : 'an empty slot';
@@ -211,6 +295,19 @@ export function PlinkoStage({
             {steps.done ? `The ball landed in ${landedText}` : 'Board ready'}
           </div>
         )}
+        {/* Carry the ball along the top and let go to drop it. Where it is let go changes only the
+            first roll down the chute: the route through the pegs was fixed by the plan. */}
+        <button
+          type="button"
+          className="iw-pixi-tap"
+          style={{ touchAction: 'none', cursor: steps.step >= 1 ? 'default' : 'grab' }}
+          disabled={!interactive || steps.step >= 1}
+          onPointerDown={(e) => carry(e)}
+          onPointerMove={(e) => (e.buttons || e.pointerType === 'touch') && carry(e)}
+          onClick={() => steps.advance() && sfx('tap')}
+          tabIndex={-1}
+          aria-hidden="true"
+        />
         <div
           className="iw-plinko-labels"
           aria-hidden="true"

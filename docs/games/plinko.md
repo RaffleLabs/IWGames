@@ -11,6 +11,8 @@ Idle for 3.5 seconds and it drops itself.
 seed so that the number of rights equals the target slot. The ball follows parabolic hops between the pegs it
 strikes, with seeded hop times, so it looks natural, lands exactly where planned and replays identically.
 
+Hands-on controls: the ball can be carried along the top and let go (or DROP pressed). A chute rolls it to the first peg from wherever it was released, so the route through the pegs is always the planned one.
+
 ## Config options
 
 All games share the operator config (`gameConfigSchema`): `skin`, `brandColor`, `colorMode`, `titleScreen`, `title`,

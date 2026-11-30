@@ -8,7 +8,7 @@ import { GemsStage } from './Stage';
 export const gemsDefinition: GameDefinition<GemsPlan> = {
   id: 'gems',
   name: 'Gems',
-  hint: 'Open 6 tiles. 3 matching gems win.',
+  hint: 'Smash 6 tiles. 3 matching gems win.',
   aspect: 0.92,
   mascot: 'diamond',
   skins: gemsSkins,

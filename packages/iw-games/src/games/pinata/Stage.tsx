@@ -18,7 +18,20 @@ const CY = 300;
 const SIZE = 400;
 const hex = (c: string | undefined) => parseInt((c ?? '#ffffff').slice(1), 16);
 
-type PinataScene = Scene & { hitTimes: number[]; instant: boolean };
+/** The corners of a star burst, for `Graphics.poly`. */
+const starShape = (outer: number, inner: number, spikes = 10) =>
+  Array.from({ length: spikes * 2 }, (_, i) => {
+    const r = i % 2 ? inner : outer;
+    const a = (i * Math.PI) / spikes;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  }).flat();
+
+type PinataScene = Scene & {
+  hitTimes: number[];
+  /** Which way each hit knocks the piñata: 1 to the right, -1 to the left. */
+  sides: number[];
+  instant: boolean;
+};
 
 export function PinataStage({
   plan,
@@ -43,6 +56,9 @@ export function PinataStage({
   });
   const host = useRef<HTMLDivElement>(null);
   const hitTimes = useRef<number[]>([]);
+  const sides = useRef<number[]>([]);
+  /** The side of the piñata the player's last tap was on, until a hit uses it. */
+  const tapSide = useRef<number | null>(null);
 
   const { scene, status, built } = usePixiScene<PinataScene>(
     host,
@@ -107,6 +123,35 @@ export function PinataStage({
         };
       });
 
+      // A few sweets shake loose on every hit before the last and stay on the floor.
+      const drops = Array.from({ length: (plan.hits - 1) * 2 }, (_, i) => {
+        const name = DEBRIS_SYMBOLS[i % 2]!;
+        const g = app.sprite(symbolUrl(config, name), rng.range(34, 46), name);
+        g.visible = false;
+        app.stage.addChild(g);
+        const floor = H - rng.range(22, 60) - (CY + 70);
+        return {
+          g,
+          hit: Math.floor(i / 2),
+          vx: rng.range(-150, 150),
+          spin: rng.range(-6, 6),
+          land: Math.sqrt(floor / 620),
+        };
+      });
+      // The stick that swings in on each tap, and the flash where it lands.
+      const stick = new PIXI.Graphics()
+        .roundRect(-9, -170, 18, 190, 9)
+        .fill(0xc98a4b)
+        .roundRect(-9, -170, 18, 50, 9)
+        .fill(p.highlight);
+      const pow = new PIXI.Graphics()
+        .poly(starShape(74, 36))
+        .fill(0xffffff)
+        .poly(starShape(50, 24))
+        .fill(p.gold);
+      stick.visible = pow.visible = false;
+      app.stage.addChild(stick, pow);
+
       // The reveal: rays and the prize symbol, or nothing but sweets.
       const rays = new PIXI.Graphics();
       for (let i = 0; i < 12; i++) {
@@ -139,6 +184,7 @@ export function PinataStage({
 
       const s: PinataScene = {
         hitTimes: [],
+        sides: [],
         instant: false,
         frame(now) {
           const n = s.hitTimes.length;
@@ -150,10 +196,37 @@ export function PinataStage({
           s.hitTimes.forEach((at, i) => {
             const t = (now - at) / 1000;
             if (t < 0 || s.instant) return;
-            angle += plan.swings[i]! * 0.42 * Math.exp(-2.2 * t) * Math.sin(7 * t);
+            const side = s.sides[i] ?? Math.sign(plan.swings[i]!);
+            angle += side * Math.abs(plan.swings[i]!) * 0.42 * Math.exp(-2.2 * t) * Math.sin(7 * t);
             squash = Math.max(squash, 1 - t * 6);
           });
           swing.rotation = angle;
+          // The newest hit: the stick swings through, a flash marks the spot and the picture jolts.
+          const last = s.hitTimes.length - 1;
+          const lt = last < 0 || s.instant ? 1e9 : now - s.hitTimes[last]!;
+          const from = -(s.sides[last] ?? 1);
+          stick.visible = lt < 260;
+          if (stick.visible) {
+            stick.position.set(CX + from * 210, CY + 120);
+            stick.rotation = from * (1.5 - 2.3 * clamp01(lt / 130));
+            stick.alpha = lt < 180 ? 1 : 1 - (lt - 180) / 80;
+          }
+          pow.visible = lt < 200;
+          if (pow.visible) {
+            pow.position.set(CX + from * 100, CY + 20);
+            pow.scale.set(0.5 + lt / 220);
+            pow.rotation = lt / 300;
+            pow.alpha = 1 - lt / 200;
+          }
+          app.stage.x = lt < 150 ? -from * 7 * Math.sin((lt / 150) * Math.PI * 3) * (1 - lt / 150) : 0;
+          for (const d of drops) {
+            const at = s.hitTimes[d.hit];
+            const t = at === undefined || s.instant ? -1 : Math.min((now - at) / 1000, d.land);
+            d.g.visible = t >= 0;
+            if (!d.g.visible) continue;
+            d.g.position.set(CX + d.vx * t, CY + 70 + 620 * t * t);
+            d.g.rotation = d.spin * t;
+          }
           body.scale.set(1 + 0.14 * Math.max(0, squash), 1 - 0.14 * Math.max(0, squash));
           cracked.visible = n >= crackFrom;
           whole.visible = !cracked.visible;
@@ -202,14 +275,19 @@ export function PinataStage({
 
   useEffect(() => {
     while (hitTimes.current.length < steps.step) {
+      // A tap on the left knocks it to the right, and the other way round. Without a tap (the button,
+      // the keyboard, auto-play) the plan's own direction is used.
+      sides.current.push(tapSide.current ?? Math.sign(plan.swings[hitTimes.current.length] ?? 1));
+      tapSide.current = null;
       hitTimes.current.push(performance.now());
       sfx(hitTimes.current.length >= plan.hits ? 'smash' : 'whack');
     }
     const s = scene.current;
     if (!s) return;
     s.hitTimes = hitTimes.current;
+    s.sides = sides.current;
     s.instant = pace !== 'normal';
-  }, [steps.step, pace, status, built, scene, sfx, plan.hits]);
+  }, [steps.step, pace, status, built, scene, sfx, plan.hits, plan.swings]);
 
   const burst = steps.step >= plan.hits;
   const fell =
@@ -227,6 +305,10 @@ export function PinataStage({
           type="button"
           className="iw-pixi-tap"
           disabled={!interactive || burst}
+          onPointerDown={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            tapSide.current = e.clientX < r.left + r.width / 2 ? 1 : -1;
+          }}
           onClick={() => steps.advance()}
           tabIndex={-1}
           aria-hidden="true"

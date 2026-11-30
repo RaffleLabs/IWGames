@@ -23,7 +23,16 @@ const SIZE = 200;
 /** How much larger the sign holder is drawn. */
 const FINALE = 1.6;
 
-type Whack = { hole: number; at: number };
+/** The corners of a star burst, for `Graphics.poly`. */
+const starShape = (outer: number, inner: number, spikes = 10) =>
+  Array.from({ length: spikes * 2 }, (_, i) => {
+    const r = i % 2 ? inner : outer;
+    const a = (i * Math.PI) / spikes;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  }).flat();
+
+/** A tap on a hole: when, and whether one of them was up to be bonked. */
+type Whack = { hole: number; at: number; hit: boolean };
 type WhackScene = Scene & { startAt: number | null; whacks: Whack[]; instant: boolean };
 
 export function WhackStage({
@@ -107,6 +116,23 @@ export function WhackStage({
         finale.addChild(icon);
       }
       app.stage.addChild(finale);
+      // The mallet that comes down wherever the player taps, and the flash under it.
+      const mallet = new PIXI.Graphics()
+        .roundRect(-7, 0, 14, 130, 7)
+        .fill(0xc98a4b)
+        .roundRect(-44, -40, 88, 56, 14)
+        .fill(theme.pixi.highlight)
+        .roundRect(-44, -40, 88, 14, 7)
+        .fill({ color: 0xffffff, alpha: 0.35 });
+      mallet.pivot.set(0, 130);
+      const pow = new PIXI.Graphics()
+        .poly(starShape(70, 34))
+        .fill(0xffffff)
+        .poly(starShape(46, 22))
+        .fill(theme.pixi.gold);
+      const puff = new PIXI.Graphics().circle(0, 0, 40).stroke({ width: 6, color: 0xffffff, alpha: 0.7 });
+      mallet.visible = pow.visible = puff.visible = false;
+      app.stage.addChild(pow, puff, mallet);
       const s: WhackScene = {
         startAt: null,
         whacks: [],
@@ -136,6 +162,26 @@ export function WhackStage({
             const shown = dizzy ? cr.bonked : cr.up;
             shown.scale.set(up * (1 + bonk * 0.16), up * (1 - bonk * 0.24));
           });
+          const lw = s.whacks[s.whacks.length - 1];
+          const mt = lw && !s.instant ? t - lw.at : 1e9;
+          mallet.visible = mt < 300;
+          if (lw && mallet.visible) {
+            mallet.position.set(holeX(lw.hole) + 118, holeY(lw.hole) - 6);
+            mallet.rotation = 0.5 - 1.75 * clamp01(mt / 80) + 0.5 * clamp01((mt - 120) / 180);
+            mallet.alpha = mt < 200 ? 1 : 1 - (mt - 200) / 100;
+          }
+          const flash = lw?.hit ? pow : puff;
+          pow.visible = puff.visible = false;
+          flash.visible = mt > 60 && mt < 280;
+          if (lw && flash.visible) {
+            const k = (mt - 60) / 220;
+            flash.position.set(holeX(lw.hole), holeY(lw.hole) - (lw.hit ? 96 : 16));
+            flash.scale.set(lw.hit ? 0.5 + k : 0.4 + k * 1.2, lw.hit ? 0.5 + k : 0.2 + k * 0.5);
+            flash.alpha = 1 - k;
+            flash.rotation = lw.hit ? k : 0;
+          }
+          app.stage.y =
+            mt > 60 && mt < 200 ? 6 * Math.sin(((mt - 60) / 140) * Math.PI * 2) * (1 - (mt - 60) / 140) : 0;
           const rise = t >= plan.finale.at ? easeOutBack(clamp01((t - plan.finale.at) / 420)) : 0;
           finale.visible = rise > 0;
           finale.scale.set(FINALE * rise);
@@ -157,11 +203,16 @@ export function WhackStage({
 
   const tap = (hole: number) => {
     if (!interactive) return;
-    sfx('whack');
     if (steps.step === 0) steps.advance();
     else steps.touch();
-    if (startAt.current !== null) {
-      whacks.current.push({ hole, at: performance.now() - startAt.current });
+    // The round starts with the first tap, so that tap lands at time zero.
+    const at = startAt.current === null ? 0 : performance.now() - startAt.current;
+    const hit =
+      at < plan.finale.at &&
+      plan.pops.some((pop) => pop.hole === hole && at >= pop.at && at <= pop.at + pop.up);
+    sfx(hit ? 'whack' : 'tap');
+    {
+      whacks.current.push({ hole, at, hit });
       if (whacks.current.length > 40) whacks.current.splice(0, whacks.current.length - 40);
     }
   };

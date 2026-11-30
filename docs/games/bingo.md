@@ -8,6 +8,8 @@ A 5 × 5 75-ball card with a free centre square. Twelve numbers are called; numb
 automatically. The player taps **Start / Call** to call the next number, or waits and the calls continue by
 themselves. A completed row, column or diagonal wins.
 
+Hands-on controls: each press of Call (or a tap on the ball) calls the next number. A called number on the card is marked at once; its ink goes on when the player taps the square, or by itself after about a second.
+
 ## Config options
 
 All games share the operator config (`gameConfigSchema`): `skin`, `brandColor`, `colorMode`, `titleScreen`, `title`,

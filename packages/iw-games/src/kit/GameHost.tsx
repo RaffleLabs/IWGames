@@ -141,6 +141,8 @@ export function winTotal(
   };
 }
 
+const BUZZ: Partial<Record<SoundName, number>> = { tap: 8, pop: 12, whack: 18, smash: 40, drop: 10 };
+
 export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
   const { def, adapter } = props;
   const mode: Mode = props.mode ?? 'play';
@@ -273,7 +275,21 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
   const [muted, setMuted] = useState(false);
   useEffect(() => setMuted(sound.muted), [sound]);
   useEffect(() => () => sound.dispose(), [sound]);
-  const sfx = useCallback((name: SoundName) => sound.play(name), [sound]);
+  const sfx = useCallback(
+    (name: SoundName) => {
+      sound.play(name);
+      // A short buzz on phones that support it, for the moments something is struck or opened.
+      const buzz = BUZZ[name];
+      if (buzz && mode === 'play' && !reduced && typeof navigator !== 'undefined') {
+        try {
+          navigator.vibrate?.(buzz);
+        } catch {
+          /* never let this break a reveal */
+        }
+      }
+    },
+    [sound, mode, reduced],
+  );
   const unlock = useCallback(() => {
     sound.unlock();
     if (config.music && mode !== 'preview') sound.startMusic();

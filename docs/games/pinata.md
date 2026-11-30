@@ -10,6 +10,8 @@ showers sweets. A winning ticket's prize symbol bursts out in a ring of light; a
 **No skill:** the number of hits is fixed by the ticket seed and is the same range for wins and losses. Every tap is
 one hit, however hard or fast. Idle for 3.5 seconds and the remaining hits land by themselves.
 
+Hands-on feedback: a stick swings in from the side that was tapped and knocks the piñata the other way; a few sweets shake loose on every hit before the last.
+
 ## Config options
 
 All games share the operator config (`gameConfigSchema`): `skin`, `brandColor`, `colorMode`, `titleScreen`, `title`,

@@ -10,6 +10,8 @@ spins itself.
 
 The stopping angle is fixed by the plan. The displayed outcome is read back from that angle, not from the result.
 
+Hands-on controls: besides the SPIN button, the wheel can be taken hold of and turned with a finger; letting go spins it. How far or fast it was turned changes nothing.
+
 ## Config options
 
 All games share the operator config (`gameConfigSchema`): `skin`, `brandColor`, `colorMode`, `titleScreen`, `title`,

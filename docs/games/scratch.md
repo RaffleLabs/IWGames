@@ -10,6 +10,8 @@ symbols win that prize. If the player stops, the card finishes itself after 3.5 
 
 What is under each panel is fixed by the plan before the first frame. Scratching only uncovers it.
 
+Hands-on feedback: a coin follows the finger while scratching and bits of foil come away.
+
 ## Config options
 
 All games share the operator config (`gameConfigSchema`): `skin`, `brandColor`, `colorMode`, `titleScreen`, `title`,

@@ -8,7 +8,7 @@ import { PlinkoStage } from './Stage';
 export const plinkoDefinition: GameDefinition<PlinkoPlan> = {
   id: 'plinko',
   name: 'Peg Drop',
-  hint: 'Tap DROP and watch where the ball lands.',
+  hint: 'Carry the ball, let go and watch it land.',
   aspect: 0.8,
   mascot: 'coin',
   skins: plinkoSkins,

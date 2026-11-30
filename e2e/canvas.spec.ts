@@ -62,7 +62,8 @@ for (const reels of [3, 5]) {
       await finish(page, 'slots', force, { reels });
       const c = await canvasBox(page);
       const sx = c.width / 600;
-      const reelW = 520 / reels;
+      // The cabinet is 540 wide (the lever has the rest), with a 40px frame each side.
+      const reelW = 460 / reels;
       // The middle 60px square of each payline cell (cells are 120 tall, the payline is the middle row).
       const cells = await Promise.all(
         Array.from({ length: reels }, (_, i) =>

@@ -11,6 +11,8 @@ prize. Idle for 3.5 seconds and the remaining picks open themselves.
 first tile opened shows the first, whichever tile it is. Choosing different tiles cannot change anything, and unopened
 tiles are never revealed (there is nothing under them to "just miss").
 
+Hands-on feedback: a tapped tile shatters and its gem flies to a tray of six that fills in pick order. The tray shows the gems found and how many picks are left, and deliberately no "2 of 3" meter.
+
 ## Config options
 
 All games share the operator config (`gameConfigSchema`): `skin`, `brandColor`, `colorMode`, `titleScreen`, `title`,

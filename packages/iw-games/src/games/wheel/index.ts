@@ -8,7 +8,7 @@ import { WheelStage } from './Stage';
 export const wheelDefinition: GameDefinition<WheelPlan> = {
   id: 'wheel',
   name: 'Spin the Wheel',
-  hint: 'Tap SPIN to reveal your result.',
+  hint: 'Spin it with your finger or tap SPIN.',
   aspect: 1,
   mascot: 'gift',
   skins: wheelSkins,
