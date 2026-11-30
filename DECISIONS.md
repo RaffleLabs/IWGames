@@ -191,3 +191,18 @@ Each entry is a choice made during the overnight build that you may want to reve
 59. **On phones 360px wide or less the result card drops its picture** so "YOU WON!" and the prize fit.
 60. **Every game is tested at eight sizes** (320x568 up to 1920x1080, portrait and landscape): the game gets
     at least half the shorter side, nothing is cut off, nothing scrolls. `e2e/viewports.spec.ts`.
+
+## Added by the second tidy pass (30 November, evening)
+
+61. **Auto-play.** A button beside "Reveal all" makes the tickets play themselves one after another, with the
+    result shown for 1.5s between them, until the player presses Stop. It is the same hands-off reveal an idle
+    player already gets, started on purpose; it changes no result and reports each ticket once. Operators can
+    hide it with `autoPlay: false`. It only appears when there is more than one ticket.
+62. **The gold or red outline round a finished game was removed.** It drew a second frame round games that
+    already have one. Win or no win is carried by the stamp and by the card, which is now tinted red for no
+    win as well as gold for a win. (This amends decision 49.)
+63. **Spent buttons are hidden once a ticket is revealed** (SPIN, DROP), so the only live control is Next.
+64. **The piñata's two halves land at the sides and stay** as the broken shell, so a no-win burst is not an
+    empty box.
+65. **Slots shows the prize on its marquee**, clear of the reels. **The Plinko ball has a dark rim** so it
+    still shows when it comes to rest on a slot of its own colour.

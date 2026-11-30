@@ -253,6 +253,42 @@ describe('GameHost', () => {
     expect(g.root().dataset.iwState).toBe('revealed');
   });
 
+  it('auto-play reveals every ticket by itself, each once, and "Stop" hands control back', () => {
+    const g = setup();
+    const autoButton = () => g.container.querySelector<HTMLElement>('[data-iw-auto]')!;
+    expect(autoButton().textContent).toBe('Auto-play');
+    act(() => void fireEvent.click(autoButton()));
+    expect(autoButton().dataset.iwAuto).toBe('on');
+    // Ticket a plays itself (three steps and a settle) and moves on without a tap.
+    g.tick(1400);
+    expect(g.calls.complete).toEqual([['a', win('tier-2')]]);
+    g.tick(1600);
+    expect(g.root().dataset.iwTicket).toBe('b');
+    // Stop: the second ticket now waits for the player again.
+    act(() => void fireEvent.click(autoButton()));
+    expect(autoButton().dataset.iwAuto).toBe('off');
+    const step = g.container.querySelector<HTMLElement>('[data-testid="tap"]')!.dataset.step;
+    g.tick(1000);
+    expect(g.container.querySelector<HTMLElement>('[data-testid="tap"]')!.dataset.step).toBe(step);
+    expect(g.calls.complete).toHaveLength(1);
+    // Back on: it runs to the end, and every ticket was reported exactly once, as decided.
+    act(() => void fireEvent.click(autoButton()));
+    g.tick(12000);
+    expect(g.root().dataset.iwState).toBe('summary');
+    expect(g.calls.complete).toEqual([
+      ['a', win('tier-2')],
+      ['b', LOSE],
+      ['c', win('tier-1')],
+    ]);
+    expect(g.calls.start).toEqual(['a', 'b', 'c']);
+    expect(g.calls.all).toEqual([3]);
+  });
+
+  it('operators can switch auto-play off', () => {
+    const g = setup({ config: { ...config, autoPlay: false } });
+    expect(g.container.querySelector('[data-iw-auto]')).toBeNull();
+  });
+
   it('tickets played one by one are all on the summary straight away', () => {
     const g = setup();
     for (let i = 0; i < 3; i++) {

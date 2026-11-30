@@ -48,7 +48,8 @@ export function BingoStage({ plan, skin, interactive, pace, sfx, onStart, onDone
     interactive,
     pace,
     autoGap: (i) => plan.gaps[i] ?? 800,
-    settle: plan.settle,
+    // With reduced motion nothing is animating after the last call, so there is nothing to wait for.
+    settle: pace === 'calm' ? 200 : plan.settle,
     onStart,
     onDone,
   });

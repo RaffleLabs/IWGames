@@ -355,6 +355,11 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
     dispatch({ type: 'done', record, rest: all ? resolveRest(s.index + 1) : null });
   }, [ticket, plan, def, tiers, reportStart, reportComplete, sound, all, resolveRest, s.index, mode]);
 
+  /**
+   * Auto-play: the tickets play themselves one after another until the player stops it. It is the
+   * same hands-off reveal an idle player gets, started on purpose; it changes no result.
+   */
+  const [auto, setAuto] = useState(false);
   const next = useCallback(() => dispatch({ type: 'next', total: results.length }), [results.length]);
   const revealAll = useCallback(() => {
     sound.play('tap');
@@ -370,9 +375,9 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
   // Result: moves on by itself (quickly when nobody is playing, slowly when someone is).
   useEffect(() => {
     if (s.phase !== 'result') return;
-    const t = setTimeout(next, mode === 'play' ? 6000 : 1700);
+    const t = setTimeout(next, mode !== 'play' ? 1700 : auto ? 1500 : 6000);
     return () => clearTimeout(t);
-  }, [s.phase, s.index, mode, next]);
+  }, [s.phase, s.index, mode, next, auto]);
   // Summary: tell the host app once; the preview loops.
   useEffect(() => {
     if (s.phase !== 'summary') return;
@@ -444,6 +449,20 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
       ? `All tickets revealed. ${total.count === 0 ? 'No wins.' : `You won ${total.label}.`}`
       : '';
   const Stage = def.Stage;
+  const autoVisible =
+    config.autoPlay && mode === 'play' && !s.all && load.status === 'ready' && results.length > 1;
+  const autoButton = (
+    <button
+      type="button"
+      className="iw-btn"
+      data-kind="ghost"
+      aria-pressed={auto}
+      onClick={() => setAuto((on) => !on)}
+      data-iw-auto={auto ? 'on' : 'off'}
+    >
+      {auto ? 'Stop' : 'Auto-play'}
+    </button>
+  );
   const revealAllVisible =
     config.revealAll &&
     mode === 'play' &&
@@ -547,7 +566,7 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
                 config={config}
                 skin={skin}
                 theme={theme}
-                interactive={mode === 'play' && !s.all && s.phase === 'play'}
+                interactive={mode === 'play' && !s.all && s.phase === 'play' && !auto}
                 pace={pace}
                 sfx={sfx}
                 onStart={onStart}
@@ -566,11 +585,24 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
         </div>
 
         <div className="iw-foot">
-          <span className="iw-hint">{s.phase === 'play' && mode === 'play' && !s.all ? def.hint : ' '}</span>
-          {revealAllVisible && s.phase === 'play' && (
-            <button type="button" className="iw-btn" data-kind="ghost" onClick={revealAll} data-iw-reveal-all>
-              Reveal all
-            </button>
+          <span className="iw-hint">
+            {s.phase === 'play' && mode === 'play' && !s.all ? (auto ? 'Auto-play is on.' : def.hint) : ' '}
+          </span>
+          {s.phase === 'play' && (revealAllVisible || autoVisible) && (
+            <span className="iw-foot-actions">
+              {autoVisible && autoButton}
+              {revealAllVisible && (
+                <button
+                  type="button"
+                  className="iw-btn"
+                  data-kind="ghost"
+                  onClick={revealAll}
+                  data-iw-reveal-all
+                >
+                  Reveal all
+                </button>
+              )}
+            </span>
           )}
           {config.poweredBy && (
             <span className="iw-powered">
@@ -613,11 +645,19 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
             <strong>{shownTier ? config.winHeading : config.loseHeading}</strong>
             <span>{shownTier ? prizeText(shown.displayed, tiers) : config.loseBody}</span>
           </span>
-          {revealAllVisible && (
-            <button type="button" className="iw-btn" data-kind="ghost" onClick={revealAll} data-iw-reveal-all>
-              Reveal all
-            </button>
-          )}
+          {auto && autoVisible
+            ? autoButton
+            : revealAllVisible && (
+                <button
+                  type="button"
+                  className="iw-btn"
+                  data-kind="ghost"
+                  onClick={revealAll}
+                  data-iw-reveal-all
+                >
+                  Reveal all
+                </button>
+              )}
           <button
             ref={nextRef}
             type="button"

@@ -15,7 +15,7 @@ Hands-on controls: besides the SPIN button, the wheel can be taken hold of and t
 ## Config options
 
 All games share the operator config (`gameConfigSchema`): `skin`, `brandColor`, `colorMode`, `titleScreen`, `title`,
-`winHeading`, `loseHeading`, `loseBody`, `sound`, `music`, `revealAll`, and `tierSymbols` (per tier: a built-in
+`winHeading`, `loseHeading`, `loseBody`, `sound`, `music`, `revealAll`, `autoPlay`, and `tierSymbols` (per tier: a built-in
 `symbol` id and/or an `imageUrl`).
 
 ## How prize tiers map to segments

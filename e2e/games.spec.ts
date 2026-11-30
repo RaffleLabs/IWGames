@@ -274,7 +274,12 @@ for (const game of GAMES) {
         });
         await waitState(page, 'title');
         await check('title');
-        await page.locator('[data-iw-title]').click();
+        // The title screen skips itself after a moment, and the accessibility check above takes a while:
+        // by now it may already have gone, which is fine.
+        await page
+          .locator('[data-iw-title]')
+          .click({ timeout: 2000 })
+          .catch(() => undefined);
         await ready(page, game);
         await check('ready');
         await play(page, game);

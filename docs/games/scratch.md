@@ -15,7 +15,7 @@ Hands-on feedback: a coin follows the finger while scratching and bits of foil c
 ## Config options
 
 All games share the operator config (`gameConfigSchema`): `skin`, `brandColor`, `colorMode`, `titleScreen`, `title`,
-`winHeading`, `loseHeading`, `loseBody`, `sound`, `music`, `revealAll`, and `tierSymbols` (per tier: a built-in
+`winHeading`, `loseHeading`, `loseBody`, `sound`, `music`, `revealAll`, `autoPlay`, and `tierSymbols` (per tier: a built-in
 `symbol` id and/or an `imageUrl`).
 
 ## How prize tiers map to symbols

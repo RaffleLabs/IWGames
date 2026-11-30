@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectRevealed, open, ready } from './helpers';
+import { attr, expectRevealed, GAMES, log, open, ready, waitState } from './helpers';
 
 /**
  * The hands-on controls added to make the games more fun to play (stopping reels, turning the
@@ -105,3 +105,22 @@ test('gems: the tray fills in the order the tiles are opened and ends on the pla
   // Different tiles, same six gems in the same order: the gem belongs to the pick, not the tile.
   expect(await tray([0, 1, 2, 3, 4, 5])).toEqual(await tray([15, 9, 6, 12, 3, 10]));
 });
+
+for (const game of GAMES) {
+  test(`${game}: auto-play reveals every ticket by itself and ends on the decided results`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'iphone', 'one device is enough for this');
+    test.setTimeout(90_000);
+    await open(page, game, { tickets: 3, force: 'win:t3,lose,win:t1' });
+    await ready(page, game);
+    await page.locator('[data-iw-auto]').click();
+    await expect(page.locator('[data-iw-auto]').first()).toHaveText('Stop');
+    await waitState(page, 'summary', 80_000);
+    expect(await attr(page, 'data-iw-outcomes')).toBe('win:t3,lose,win:t1');
+    const l = await log(page);
+    expect(l.completes.map((c) => c.outcome)).toEqual(['win:t3', 'lose', 'win:t1']);
+    expect(l.starts).toHaveLength(3);
+    expect(l.all).toBe(1);
+  });
+}

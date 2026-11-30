@@ -27,7 +27,7 @@ const STOP_DIST = CELL * 4;
 const STOP_MS = (3 * STOP_DIST) / SPEED;
 const SETTLE = STOP_MS + 600;
 
-const prizeCss = /* css */ `.iw-slots-prize{position:absolute;left:50%;top:79%;transform:translate(-50%,-50%);z-index:2;pointer-events:none;padding:.15em .5em;border-radius:.4em;background:rgba(15,18,22,.9);border:3px solid var(--iw-gold);color:#fff;font:italic 900 clamp(22px,9cqw,44px) "Arial Black",Impact,sans-serif;white-space:nowrap;box-shadow:0 0 30px var(--iw-gold);animation:iw-pop .45s .5s cubic-bezier(.3,1.5,.5,1) both}`;
+const prizeCss = /* css */ `.iw-slots-prize{position:absolute;left:50%;top:7%;transform:translate(-50%,-50%);z-index:2;pointer-events:none;padding:.15em .5em;border-radius:.4em;background:rgba(15,18,22,.9);border:3px solid var(--iw-gold);color:#fff;font:italic 900 clamp(15px,5.6cqw,28px) "Arial Black",Impact,sans-serif;white-space:nowrap;box-shadow:0 0 30px var(--iw-gold);animation:iw-pop .45s .5s cubic-bezier(.3,1.5,.5,1) both}`;
 
 type SlotsScene = Scene & {
   spinAt: number | null;
@@ -327,7 +327,7 @@ export function SlotsStage({
           </span>
         )}
       </div>
-      <div className="iw-pixi-actions">
+      <div className="iw-pixi-actions" style={{ visibility: steps.done ? 'hidden' : undefined }}>
         <button
           type="button"
           className="iw-btn iw-btn-xl"

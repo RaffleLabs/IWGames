@@ -12,7 +12,7 @@ Hands-on controls: SPIN starts the reels looping. STOP, or a tap on the reels, s
 ## Config options
 
 All games share the operator config (`gameConfigSchema`): `skin`, `brandColor`, `colorMode`, `titleScreen`, `title`,
-`winHeading`, `loseHeading`, `loseBody`, `sound`, `music`, `revealAll`, and `tierSymbols` (per tier: a built-in
+`winHeading`, `loseHeading`, `loseBody`, `sound`, `music`, `revealAll`, `autoPlay`, and `tierSymbols` (per tier: a built-in
 `symbol` id and/or an `imageUrl`).
 
 Extra option: `reels`: `3` (default) or `5`.

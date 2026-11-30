@@ -149,6 +149,9 @@ export function PlinkoStage({
       const ball = skin.look.ballSymbol
         ? app.sprite(symbolUrl(config, skin.look.ballSymbol), ballR * 2.8, skin.look.ballSymbol)
         : new PIXI.Graphics()
+            // A dark rim, so the ball still shows when it comes to rest on a slot of its own colour.
+            .circle(0, 0, ballR + 3)
+            .fill(0x14181c)
             .circle(0, 0, ballR)
             .fill(col(skin.look.ball))
             .circle(-ballR * 0.35, -ballR * 0.35, ballR * 0.3)
@@ -333,7 +336,7 @@ export function PlinkoStage({
           })}
         </div>
       </div>
-      <div className="iw-pixi-actions">
+      <div className="iw-pixi-actions" style={{ visibility: steps.done ? 'hidden' : undefined }}>
         <button
           type="button"
           className="iw-btn iw-btn-xl"

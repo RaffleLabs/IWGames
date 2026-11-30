@@ -23,6 +23,8 @@ export const gameConfigSchema = z.object({
   sound: z._default(z.boolean(), true),
   music: z._default(z.boolean(), false),
   revealAll: z._default(z.boolean(), true),
+  /** Offer "Auto-play": the tickets then play themselves one after another until stopped. */
+  autoPlay: z._default(z.boolean(), true),
   /** Small "Powered by RaffleLabs" line under the game (only shown on tall screens). */
   poweredBy: z._default(z.boolean(), true),
   /**

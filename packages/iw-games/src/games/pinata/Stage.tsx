@@ -16,6 +16,8 @@ const H = 600;
 const CX = 300;
 const CY = 300;
 const SIZE = 400;
+/** Seconds from the burst until the two halves reach the floor. */
+const LAND = 0.63;
 const hex = (c: string | undefined) => parseInt((c ?? '#ffffff').slice(1), 16);
 
 /** The corners of a star burst, for `Graphics.poly`. */
@@ -84,11 +86,11 @@ export function PinataStage({
       cracked.visible = false;
       body.addChild(whole, cracked);
       swing.addChild(rope, body);
-      // The two halves it splits into. They fly apart and drop out of the picture.
+      // The two halves it splits into.
       const halves = [-1, 1].map((side) => {
         const g = app.sprite(art(side < 0 ? '-left' : '-right'), SIZE);
         g.visible = false;
-        return { g, side, spin: rng.range(1.2, 2.2) * side };
+        return { g, side };
       });
       /** The hit after which the crack shows: about half way to the burst. */
       const crackFrom = Math.ceil(plan.hits / 2);
@@ -230,14 +232,14 @@ export function PinataStage({
           body.scale.set(1 + 0.14 * Math.max(0, squash), 1 - 0.14 * Math.max(0, squash));
           cracked.visible = n >= crackFrom;
           whole.visible = !cracked.visible;
+          // The halves fly apart, land at the sides and stay there, smaller, as the broken shell.
+          const fall = Math.min(Math.max(sinceBurst, 0), LAND);
           for (const h of halves) {
-            h.g.visible = sinceBurst >= 0 && sinceBurst < 1.6;
+            h.g.visible = sinceBurst >= 0;
             if (!h.g.visible) continue;
-            h.g.position.set(
-              CX + h.side * 240 * sinceBurst,
-              CY - 260 * sinceBurst + 900 * sinceBurst * sinceBurst,
-            );
-            h.g.rotation = h.spin * sinceBurst;
+            h.g.position.set(CX + h.side * 340 * fall, CY - 260 * fall + 900 * fall * fall);
+            h.g.rotation = h.side * 1.25 * (fall / LAND);
+            h.g.scale.set(1 - 0.5 * (fall / LAND));
           }
           swing.visible = rope.visible = sinceBurst < 0;
           for (const c of chips) {
