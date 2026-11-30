@@ -111,3 +111,18 @@ Each entry is a choice made during the overnight build that you may want to reve
     The characters come with their own mound, so they pop by growing from the feet rather than rising
     through a clipped hole.
 40. **Operator prize images now work in every game**, including Piñata and Mole Madness.
+
+## Added by the screens polish (30 November)
+
+41. **After "Reveal all", the summary uncovers the unseen tickets one at a time**, with the total counting
+    up, a tick or chime per row, a finale and a "Skip" button. This is presentation only: every result on the
+    list was decided, checked and reported to the host app (`onRevealComplete`, `onAllComplete`,
+    `markRevealed`) before the list starts moving. A host app that navigates away inside `onAllComplete` will
+    cut the animation short, so wait for the player to leave the screen instead.
+42. **The list speeds up for big batches** (about 0.4s a ticket for a few, down to 0.11s for 50), so the whole
+    reveal takes a few seconds. Tickets the player already watched in the game are shown at once, and a win
+    is never celebrated twice. Reduced motion and the looping preview show the whole list immediately.
+43. **For its first half second the result card ignores Enter and Space.** It takes keyboard focus as it
+    appears, and a key still held from playing the game used to dismiss it before it could be read.
+44. **Result card, title screen and list rows use the illustrated prize symbol** in place of the trophy
+    icon; each new ticket's stage eases in.

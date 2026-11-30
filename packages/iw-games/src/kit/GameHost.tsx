@@ -5,10 +5,11 @@ import { parseConfig, tryParseConfig } from './config';
 import type { Outcome, PrizeTier, TicketResult } from './contract';
 import { formatPence, normaliseTiers, outcomeKey, sameOutcome, validateResults } from './contract';
 import type { GameDefinition, GameProps, Mode, Pace, RevealRecord } from './game';
-import { pickSkin } from './game';
+import { pickSkin, tierSymbolMap } from './game';
 import { SoundManager } from './sound';
 import type { SoundName } from './sound';
 import { kitCss } from './styles';
+import { Summary } from './Summary';
 import { Icon, Sym } from './Sym';
 import { buildTheme } from './theme';
 
@@ -20,6 +21,8 @@ type State = {
   started: boolean;
   all: boolean;
   loop: number;
+  /** How many tickets were revealed in the game itself before "Reveal all" resolved the rest. */
+  seen: number | null;
 };
 type Action =
   | { type: 'skipTitle' }
@@ -42,7 +45,7 @@ function reducer(s: State, a: Action): State {
         return s;
       const reveals = [...s.reveals, a.record];
       return a.rest
-        ? { ...s, reveals: [...reveals, ...a.rest], phase: 'summary' }
+        ? { ...s, reveals: [...reveals, ...a.rest], seen: reveals.length, phase: 'summary' }
         : { ...s, reveals, phase: 'result' };
     }
     case 'next':
@@ -52,12 +55,26 @@ function reducer(s: State, a: Action): State {
         : { ...s, phase: 'play', index: s.index + 1, started: false };
     case 'all':
       if (s.phase === 'result' && a.rest)
-        return { ...s, all: true, reveals: [...s.reveals, ...a.rest], phase: 'summary' };
+        return {
+          ...s,
+          all: true,
+          reveals: [...s.reveals, ...a.rest],
+          seen: s.reveals.length,
+          phase: 'summary',
+        };
       return s.phase === 'play' ? { ...s, all: true } : s;
     case 'empty':
       return s.phase === 'summary' ? s : { ...s, phase: 'summary' };
     case 'restart':
-      return { phase: a.phase, index: 0, reveals: [], started: false, all: false, loop: s.loop + 1 };
+      return {
+        phase: a.phase,
+        index: 0,
+        reveals: [],
+        started: false,
+        all: false,
+        loop: s.loop + 1,
+        seen: null,
+      };
   }
 }
 
@@ -234,6 +251,7 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
     started: false,
     all: false,
     loop: 0,
+    seen: null,
   });
   const ticket = results[Math.min(s.index, results.length - 1)];
 
@@ -359,10 +377,21 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
   const summaryRef = useRef<HTMLHeadingElement>(null);
   // Keyboard and screen-reader users keep their place: focus follows the result card, then the
   // next ticket's stage, then the summary.
+  const resultAt = useRef(0);
+  /**
+   * The result card takes keyboard focus the moment it appears. A key the player was still pressing
+   * to play the game (the last tile, the last tap) must not also dismiss the card before they see it.
+   */
+  const guardKey = (e: { key: string; preventDefault(): void }) => {
+    if ((e.key === 'Enter' || e.key === ' ') && performance.now() - resultAt.current < 500)
+      e.preventDefault();
+  };
   useEffect(() => {
     if (mode !== 'play') return;
-    if (s.phase === 'result') nextRef.current?.focus({ preventScroll: true });
-    else if (s.phase === 'play' && s.index > 0) stageRef.current?.focus({ preventScroll: true });
+    if (s.phase === 'result') {
+      resultAt.current = performance.now();
+      nextRef.current?.focus({ preventScroll: true });
+    } else if (s.phase === 'play' && s.index > 0) stageRef.current?.focus({ preventScroll: true });
     else if (s.phase === 'summary') summaryRef.current?.focus({ preventScroll: true });
   }, [s.phase, s.index, mode]);
 
@@ -482,6 +511,7 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
             tabIndex={-1}
             className="iw-fit"
             data-iw-stage
+            data-odd={s.index % 2}
             style={{ ['--iw-ar' as string]: def.aspect }}
           >
             <Stage
@@ -525,10 +555,15 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
       {shown && (
         <div className="iw-result" data-win={shown.displayed.kind === 'win' ? 1 : 0} data-iw-result>
           <span className="iw-badge">
-            {shownTier?.imageUrl ? (
-              <img src={shownTier.imageUrl} alt="" />
+            {shownTier ? (
+              <Sym
+                id={tierSymbolMap(tiers, skin, config).get(shownTier.id)!}
+                base={config.assetBase}
+                imageUrl={shownTier.imageUrl ?? config.tierSymbols[shownTier.id]?.imageUrl}
+                hidden
+              />
             ) : (
-              <Icon name={shownTier ? 'trophy' : 'miss'} />
+              <Icon name="miss" />
             )}
           </span>
           <span className="iw-result-text">
@@ -540,7 +575,15 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
               Reveal all
             </button>
           )}
-          <button ref={nextRef} type="button" className="iw-btn" onClick={next} data-iw-next>
+          <button
+            ref={nextRef}
+            type="button"
+            className="iw-btn"
+            onClick={next}
+            onKeyDown={guardKey}
+            onKeyUp={guardKey}
+            data-iw-next
+          >
             {s.index + 1 >= results.length ? (results.length > 1 ? 'Summary' : 'Done') : 'Next'}
           </button>
         </div>
@@ -557,7 +600,11 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
             <span className="iw-title-mascot" style={{ display: 'block' }}>
               <Sym id={def.mascot} base={config.assetBase} hidden />
             </span>
-            <span className="iw-title-name">{config.title ?? def.name}</span>
+            <span className="iw-title-name">
+              {titleLines(config.title ?? def.name).map((t, i) => (
+                <span key={i}>{t}</span>
+              ))}
+            </span>
             <span className="iw-title-hint">{def.hint}</span>
             <span className="iw-skip">Tap to skip</span>
           </span>
@@ -565,37 +612,20 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
       )}
 
       {s.phase === 'summary' && (
-        <div className="iw-summary" data-iw-summary>
-          <div>
-            <h2 ref={summaryRef} tabIndex={-1}>
-              {results.length === 0
-                ? 'No tickets to play'
-                : total.count > 0
-                  ? config.winHeading
-                  : config.loseHeading}
-            </h2>
-            <p>
-              {results.length} {results.length === 1 ? 'ticket' : 'tickets'} ·{' '}
-              {total.count === 0 ? 'no wins' : `won ${total.label}`}
-            </p>
-          </div>
-          <ul className="iw-list" tabIndex={0} aria-label="Your tickets">
-            {s.reveals.map((r, i) => (
-              <li
-                key={r.ticket.ticketId}
-                data-win={r.displayed.kind === 'win' ? 1 : 0}
-                style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}
-              >
-                <span className="iw-no">#{r.ticket.ticketNumber}</span>
-                <span className="iw-what">
-                  {r.displayed.kind === 'win' ? prizeText(r.displayed, tiers) : 'No win'}
-                </span>
-                <Icon name={r.displayed.kind === 'win' ? 'trophy' : 'miss'} />
-                <span className="iw-sr">{r.displayed.kind === 'win' ? 'Won' : 'Lost'}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Summary
+          key={s.loop}
+          reveals={s.reveals}
+          seen={s.seen ?? s.reveals.length}
+          tiers={tiers}
+          config={config}
+          skin={skin}
+          theme={theme}
+          instant={reduced || mode === 'preview'}
+          sound={sound}
+          headingRef={summaryRef}
+          total={(list) => winTotal(list, tiers)}
+          prizeText={(o) => prizeText(o, tiers)}
+        />
       )}
       <div className="iw-sr" aria-live="polite" role="status" data-iw-live>
         {announce}

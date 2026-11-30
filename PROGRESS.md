@@ -112,6 +112,12 @@ artwork (30 symbols, 14 characters, 4 textures). See `DECISIONS.md` items 33 to 
 Whack-a-Mole are now shown as Prize Machine, Peg Drop and Mole Madness (ids unchanged). The platform must
 serve `dist/iw-games/` at `/iw-games/` (or set `assetBase`).
 
+## Screens around the games (30 November)
+
+"Reveal all" now ends in an animated list that uncovers each ticket one by one (`src/kit/Summary.tsx`);
+result card, title screen and ticket-to-ticket transition were polished. See `DECISIONS.md` items 41 to 44.
+The shared kit is now 38 KB of its 40 KB budget, so the next kit feature needs to make room first.
+
 ## Known issues and what's next
 
 - No error boundary around a game chunk that fails to load (a remount retries; there is no "Try again" button).

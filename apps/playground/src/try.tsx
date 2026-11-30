@@ -32,7 +32,7 @@ function App() {
   const [run, setRun] = useState(1);
   const [results, setResults] = useState<TicketResult[] | null>(null);
 
-  const ids = useMemo(() => [0, 1, 2].map((i) => `try-${run}-${i}`), [run]);
+  const ids = useMemo(() => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `try-${run}-${i}`), [run]);
   useEffect(() => {
     setResults(null);
     const forced: Record<string, Outcome> = {};

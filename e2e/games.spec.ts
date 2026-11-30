@@ -228,8 +228,10 @@ for (const game of GAMES) {
       const onNext = () => page.evaluate(() => document.activeElement?.hasAttribute('data-iw-next') ?? false);
       for (let t = 0; t < 20 && !(await onNext()); t++) await page.keyboard.press('Tab');
       expect(await onNext()).toBe(true);
+      // For its first half second the card ignores Enter and Space (a key still held from playing).
+      await page.waitForTimeout(600);
       await page.keyboard.press('Enter');
-      await waitState(page, 'summary');
+      await waitState(page, 'summary', 3000); // by the key, well before the 6-second auto-advance
       const l = await log(page);
       expect(l.completes).toEqual([{ id: 'demo-1000', outcome: 'win:t1' }]);
       expect(l.starts).toHaveLength(1);
