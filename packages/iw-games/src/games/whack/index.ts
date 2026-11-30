@@ -7,8 +7,8 @@ import { WhackStage } from './Stage';
 
 export const whackDefinition: GameDefinition<WhackPlan> = {
   id: 'whack',
-  name: 'Mole Madness',
-  hint: 'Tap away for fun. Your result pops up at the end.',
+  name: 'Whack-a-Mole',
+  hint: 'Bonk them for fun. The last one shows your prize.',
   aspect: 1,
   mascot: 'clover',
   skins: whackSkins,

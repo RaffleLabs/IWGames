@@ -287,7 +287,10 @@ export function PlinkoStage({
   return (
     <div className="iw-pixi" data-iw-plinko data-pixi={status}>
       <style href="iw-pixi" precedence="iw">
-        {pixiCss + labelCss}
+        {pixiCss}
+      </style>
+      <style href="iw-plinko" precedence="iw">
+        {labelCss}
       </style>
       <div ref={host} className="iw-pixi-canvas" style={{ aspectRatio: `${W} / ${H}` }}>
         {status === 'failed' && (

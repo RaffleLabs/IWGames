@@ -22,10 +22,10 @@ export function planWhack({ result }: PlanInput): WhackPlan {
   const pops: Pop[] = [];
   let at = 250;
   let previous = -1;
-  while (at < 4300) {
+  while (at < 4100) {
     let hole = rng.int(0, HOLES - 1);
     if (hole === previous) hole = (hole + rng.int(1, HOLES - 1)) % HOLES;
-    pops.push({ hole, at, up: rng.int(650, 900) });
+    pops.push({ hole, at, up: rng.int(900, 1150) });
     previous = hole;
     at += rng.int(380, 560);
   }

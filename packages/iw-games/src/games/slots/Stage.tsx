@@ -11,17 +11,23 @@ import type { SlotsPlan } from './plan';
 
 const W = 600;
 const H = 440;
-/** The cabinet's width. The strip to its right holds the lever. */
-const CW = 540;
-const TOP = 40;
-const CELL = 120;
+/** The reel window: one full row with half a row showing above and below, like a real machine. */
+const WX = 46;
+const WW = W - WX * 2;
+const WTOP = 74;
+const CELL = 150;
+const WH = CELL * 2;
+/** Where a reel's first cell sits when it has stopped: the payline row is centred in the window. */
+const TOP = WTOP - CELL / 2;
 /** Reel speed at full spin, in logical pixels per millisecond. */
-const SPEED = 2.6;
-const SPIN_UP = 260;
+const SPEED = 3;
+const SPIN_UP = 200;
 /** A stopping reel covers this far while it slows; the time follows from the speed so nothing jerks. */
-const STOP_DIST = CELL * 5;
+const STOP_DIST = CELL * 4;
 const STOP_MS = (3 * STOP_DIST) / SPEED;
-const SETTLE = STOP_MS + 700;
+const SETTLE = STOP_MS + 600;
+
+const prizeCss = /* css */ `.iw-slots-prize{position:absolute;left:50%;top:79%;transform:translate(-50%,-50%);z-index:2;pointer-events:none;padding:.15em .5em;border-radius:.4em;background:rgba(15,18,22,.9);border:3px solid var(--iw-gold);color:#fff;font:italic 900 clamp(22px,9cqw,44px) "Arial Black",Impact,sans-serif;white-space:nowrap;box-shadow:0 0 30px var(--iw-gold);animation:iw-pop .45s .5s cubic-bezier(.3,1.5,.5,1) both}`;
 
 type SlotsScene = Scene & {
   spinAt: number | null;
@@ -50,7 +56,7 @@ export function SlotsStage({
     total,
     interactive,
     pace,
-    autoGap: (i) => (i === 0 ? 700 : i === 1 ? 1100 : 560),
+    autoGap: (i) => (i === 0 ? 700 : i === 1 ? 800 : 380),
     settle: SETTLE,
     onStart,
     onDone,
@@ -69,68 +75,90 @@ export function SlotsStage({
       const p = theme.pixi;
       const trim = p[(skin.look.trim as 'gold' | 'glow' | 'highlight') ?? 'gold'];
       const n = plan.reels;
-      const reelW = (CW - 80) / n;
+      const reelW = WW / n;
       const cabinet = new PIXI.Container();
       app.stage.addChild(cabinet);
-      // Reel background first, then the reels, then the cabinet on top with a window cut out of it.
-      // Covering the overflow with the cabinet is much cheaper than clipping each reel.
-      cabinet.addChild(new PIXI.Graphics().rect(40, TOP, CW - 80, CELL * 3).fill(skin.look.reel!));
+      // Reel strips first (white, like a real machine), then the reels, then the cabinet on top with a
+      // window cut out of it. Covering the overflow is much cheaper than clipping each reel.
+      cabinet.addChild(new PIXI.Graphics().rect(WX, WTOP, WW, WH).fill(skin.look.reel!));
       const reels = plan.window.map((window, i) => {
         const cells = [...window, ...plan.strips[i]!, ...plan.start[i]!];
         const box = new PIXI.Container();
-        box.x = 40 + i * reelW;
+        box.x = WX + i * reelW;
         const icons = cells.map((cell, k) => {
           const id = cellSymbol(cell, tiers, skin, config);
           const custom = 'tier' in cell ? config.tierSymbols[cell.tier]?.imageUrl : undefined;
-          const g = app.sprite(custom ?? symbolUrl(config, id), Math.min(reelW, CELL) * 0.84, id);
+          const g = app.sprite(custom ?? symbolUrl(config, id), Math.min(reelW * 0.86, CELL * 0.84), id);
           g.position.set(reelW / 2, k * CELL + CELL / 2);
           box.addChild(g);
           return g;
         });
         cabinet.addChild(box);
-        if (i > 0)
-          cabinet.addChild(
-            new PIXI.Graphics().rect(40 + i * reelW - 2, TOP, 4, CELL * 3).fill(skin.look.divider!),
-          );
         return { box, icons, travel: (plan.strips[i]!.length + 3) * CELL, stopped: false };
       });
-      // The cabinet is three nested rings, each cut out where the next begins, so no pixel is painted
-      // more than once. (Stacking three filled panels would triple the fill work on a weak GPU.)
+      // Over the reels: the gaps between them, and shading top and bottom that makes the strips look
+      // like drums curving away.
+      const shade = new PIXI.Graphics();
+      for (let i = 1; i < n; i++) shade.rect(WX + i * reelW - 4, WTOP, 8, WH).fill(skin.look.divider!);
+      for (const [h, alpha] of [
+        [60, 0.16],
+        [38, 0.2],
+        [18, 0.26],
+      ] as const)
+        shade
+          .rect(WX, WTOP, WW, h)
+          .fill({ color: 0x000000, alpha })
+          .rect(WX, WTOP + WH - h, WW, h)
+          .fill({ color: 0x000000, alpha });
+      cabinet.addChild(shade);
+      // The machine: a body in the brand colour, a dark marquee and base, and a bright metal frame
+      // round the window. Each ring is cut out where the next begins, so nothing is painted twice.
       cabinet.addChild(
         new PIXI.Graphics()
-          .roundRect(0, 0, CW, H, 36)
+          .roundRect(0, 0, W, H, 40)
+          .fill(p.highlightDeep)
+          .roundRect(8, 8, W - 16, H - 16, 34)
+          .cut(),
+        new PIXI.Graphics()
+          .roundRect(8, 8, W - 16, H - 16, 34)
           .fill(p.highlight)
-          .roundRect(6, 6, CW - 12, H - 12, 32)
+          .roundRect(WX - 18, WTOP - 18, WW + 36, WH + 36, 26)
           .cut(),
         new PIXI.Graphics()
-          .roundRect(6, 6, CW - 12, H - 12, 32)
-          .fill(p.surface)
-          .roundRect(30, TOP - 10, CW - 60, CELL * 3 + 20, 22)
+          .roundRect(WX - 18, WTOP - 18, WW + 36, WH + 36, 26)
+          .fill(0xe9edf2)
+          .roundRect(WX - 8, WTOP - 8, WW + 16, WH + 16, 18)
           .cut(),
         new PIXI.Graphics()
-          .roundRect(30, TOP - 10, CW - 60, CELL * 3 + 20, 22)
-          .fill(trim)
-          .roundRect(40, TOP, CW - 80, CELL * 3, 14)
+          .roundRect(WX - 8, WTOP - 8, WW + 16, WH + 16, 18)
+          .fill(0x14181c)
+          .roundRect(WX, WTOP, WW, WH, 10)
           .cut(),
+        // Marquee and base plates.
+        new PIXI.Graphics()
+          .roundRect(120, 14, W - 240, 34, 17)
+          .fill(0x14181c)
+          .roundRect(60, H - 48, W - 120, 30, 15)
+          .fill(0x14181c),
       );
-      // Two sets of bulbs along the top and bottom of the cabinet, lit in turn.
+      // Two sets of bulbs on the marquee and the base, lit in turn.
       const bulbs = [0, 1].map((set) => {
         const g = new PIXI.Graphics();
-        for (let k = set; k < 12; k += 2)
-          for (const yy of [18, H - 20]) g.circle(64 + k * ((CW - 128) / 11), yy, 6).fill(0xffffff);
+        for (let k = set; k < 10; k += 2) g.circle(144 + k * ((W - 288) / 9), 31, 7).fill(0xffffff);
+        for (let k = set; k < 14; k += 2) g.circle(84 + k * ((W - 168) / 13), H - 33, 6).fill(0xffffff);
         cabinet.addChild(g);
         return g;
       });
-      // Payline markers and the win bar.
-      const y = TOP + CELL * 1.5;
+      // Payline markers at the sides of the window, and the bar that lights a winning line.
+      const y = WTOP + WH / 2;
       const marks = new PIXI.Graphics()
-        .poly([22, y - 16, 44, y, 22, y + 16])
-        .fill(p.highlight)
-        .poly([CW - 22, y - 16, CW - 44, y, CW - 22, y + 16])
-        .fill(p.highlight);
+        .poly([WX - 26, y - 20, WX + 4, y, WX - 26, y + 20])
+        .fill(trim)
+        .poly([WX + WW + 26, y - 20, WX + WW - 4, y, WX + WW + 26, y + 20])
+        .fill(trim);
       const bar = new PIXI.Graphics()
-        .roundRect(40, y - CELL / 2 + 4, CW - 80, CELL - 8, 12)
-        .stroke({ width: 8, color: p.gold });
+        .roundRect(WX + 4, y - CELL / 2 + 2, WW - 8, CELL - 4, 12)
+        .stroke({ width: 10, color: p.gold });
       bar.alpha = 0;
       cabinet.addChild(marks, bar);
       // Sparks thrown from the payline on a win.
@@ -141,27 +169,11 @@ export function SlotsStage({
         const a = -Math.PI / 2 + ((k % 9) - 4) * 0.3;
         return {
           g,
-          x: 60 + (k / 17) * (CW - 120),
+          x: 70 + (k / 17) * (W - 140),
           vx: Math.cos(a) * 0.5,
           vy: Math.sin(a) * (0.5 + (k % 4) * 0.12),
         };
       });
-      // The lever: a slot, an arm and a ball that the player can pull.
-      const PIVOT = 300;
-      const arm = new PIXI.Graphics().rect(-5, 0, 10, 1).fill(p.muted);
-      const knob = new PIXI.Graphics()
-        .circle(0, 0, 24)
-        .fill(p.highlight)
-        .circle(-7, -8, 7)
-        .fill({ color: 0xffffff, alpha: 0.6 });
-      app.stage.addChild(
-        new PIXI.Graphics()
-          .roundRect(CW - 6, PIVOT - 26, 40, 52, 12)
-          .fill(p.surface2)
-          .stroke({ width: 3, color: p.highlight }),
-        arm,
-        knob,
-      );
       const isWin = readSlots(plan).kind === 'win';
       let doneAt = 0;
       let thump = -1e9;
@@ -193,7 +205,7 @@ export function SlotsStage({
               }
             } else if (s.spinAt !== null) {
               // Each reel starts a moment after the one before, gets up to speed, then loops its strip.
-              const d = now - s.spinAt - i * 90;
+              const d = now - s.spinAt - i * 60;
               if (d > 0) {
                 const rolled = d < SPIN_UP ? (SPEED * d * d) / (2 * SPIN_UP) : SPEED * (d - SPIN_UP / 2);
                 const loop = reel.travel - STOP_DIST;
@@ -205,7 +217,7 @@ export function SlotsStage({
             for (let k = 0; k < reel.icons.length; k++) {
               const icon = reel.icons[k]!;
               const yy = reel.box.y + k * CELL;
-              icon.visible = yy > TOP - CELL && yy < TOP + CELL * 3;
+              icon.visible = yy > WTOP - CELL && yy < WTOP + WH;
               // Symbols stretch a little at speed, which reads as motion blur. (Fading them as well cost
               // several frames a second on a slow phone.) Only the few
               // on screen are touched, and only when that changes.
@@ -241,12 +253,6 @@ export function SlotsStage({
             sp.g.rotation = since / 120;
             sp.g.alpha = 1 - since / 900;
           }
-          // The lever dips when the spin starts and springs back.
-          const pulled = s.spinAt === null || s.instant ? 1e9 : now - s.spinAt;
-          const dip = pulled < 150 ? pulled / 150 : pulled < 700 ? 1 - easeOutCubic((pulled - 150) / 550) : 0;
-          knob.position.set(CW + 32, PIVOT - 190 + dip * 170);
-          arm.position.set(CW + 22, knob.y);
-          arm.scale.y = PIVOT - knob.y;
         },
       };
       return s;
@@ -275,12 +281,13 @@ export function SlotsStage({
   const { step, auto, advance } = steps;
   useEffect(() => {
     if (auto || step < 1 || step >= total) return;
-    const t = setTimeout(() => advance(), pace !== 'normal' ? 60 : step === 1 ? 1300 : 620);
+    const t = setTimeout(() => advance(), pace !== 'normal' ? 60 : step === 1 ? 800 : 380);
     return () => clearTimeout(t);
   }, [auto, step, total, pace, advance]);
 
   const press = () => steps.advance() && sfx('tap');
-  const pullFrom = useRef<number | null>(null);
+  const outcome = readSlots(plan);
+  const won = outcome.kind === 'win' ? tiers.find((t) => t.id === outcome.prizeTierId) : undefined;
   const spinning = step >= 1 && step < total;
 
   const line = plan.window
@@ -291,17 +298,20 @@ export function SlotsStage({
       <style href="iw-pixi" precedence="iw">
         {pixiCss}
       </style>
+      <style href="iw-slots" precedence="iw">
+        {prizeCss}
+      </style>
       <div ref={host} className="iw-pixi-canvas" style={{ aspectRatio: `${W} / ${H}` }}>
         {status === 'failed' && (
           <div className="iw-pixi-fallback">{steps.done ? `The reels show: ${line}` : 'Reels ready'}</div>
         )}
-        {/* Extra ways to do what the button does: tap the reels to stop the next one, pull the lever to
-            spin. The button below is the one keyboards and screen readers use. */}
+        {/* A second way to do what the button does: tap the reels to stop the next one. The button below
+            is the one keyboards and screen readers use. */}
         <button
           type="button"
           className="iw-pixi-tap"
           style={{
-            inset: '9% 10% 9% 6%',
+            inset: '16% 7% 15%',
             width: 'auto',
             height: 'auto',
             cursor: spinning ? 'pointer' : 'default',
@@ -311,24 +321,11 @@ export function SlotsStage({
           tabIndex={-1}
           aria-hidden="true"
         />
-        <button
-          type="button"
-          className="iw-pixi-tap"
-          style={{ inset: '12% 0 22% auto', width: 'max(10%, 44px)', height: 'auto', touchAction: 'none' }}
-          disabled={!interactive || step >= 1}
-          onClick={press}
-          onPointerDown={(e) => (pullFrom.current = e.clientY)}
-          onPointerMove={(e) => {
-            if (pullFrom.current !== null && e.clientY - pullFrom.current > 14) {
-              pullFrom.current = null;
-              press();
-            }
-          }}
-          onPointerUp={() => (pullFrom.current = null)}
-          tabIndex={-1}
-          aria-hidden="true"
-          data-iw-lever
-        />
+        {steps.done && won && (
+          <span className="iw-slots-prize" aria-hidden="true">
+            {won.valueLabel ?? won.name}!
+          </span>
+        )}
       </div>
       <div className="iw-pixi-actions">
         <button
@@ -338,7 +335,7 @@ export function SlotsStage({
           onClick={press}
           data-iw-action="spin"
         >
-          {step === 0 ? 'SPIN' : 'STOP'}
+          {spinning ? 'STOP' : 'SPIN'}
         </button>
       </div>
       {steps.done && <span className="iw-sr">The reels show: {line}</span>}

@@ -393,6 +393,8 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
   const summaryRef = useRef<HTMLHeadingElement>(null);
   // Keyboard and screen-reader users keep their place: focus follows the result card, then the
   // next ticket's stage, then the summary.
+  /** The ticket whose win or no-win stamp has finished showing. */
+  const [stamped, setStamped] = useState(-1);
   const resultAt = useRef(0);
   /**
    * The result card takes keyboard focus the moment it appears. A key the player was still pressing
@@ -528,6 +530,7 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
             className="iw-fit"
             data-iw-stage
             data-odd={s.index % 2}
+            data-result={shown ? shown.displayed.kind : undefined}
             style={{ ['--iw-ar' as string]: def.aspect }}
           >
             <Stage
@@ -568,6 +571,22 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
           </span>
         )}
       </div>
+      {shown && mode === 'play' && !reduced && stamped !== s.index && (
+        // A big stamp across the game for a moment, so win or no win cannot be missed. It clears by
+        // itself and leaves the finished game in view.
+        <div
+          className="iw-stamp"
+          data-win={shownTier ? 1 : 0}
+          key={s.index}
+          aria-hidden="true"
+          onAnimationEnd={() => setStamped(s.index)}
+        >
+          <span>
+            <small>{shownTier ? config.winHeading : config.loseHeading}</small>
+            {shownTier && <b>{shownTier.valueLabel ?? shownTier.name}</b>}
+          </span>
+        </div>
+      )}
       {shown && (
         <div className="iw-result" data-win={shown.displayed.kind === 'win' ? 1 : 0} data-iw-result>
           <span className="iw-badge">

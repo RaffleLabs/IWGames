@@ -30,8 +30,8 @@ whose entries are `{ url: '/sounds/pop.mp3' }` and add the pack and its licence 
 
 ## Code dependencies (runtime)
 
-| Package              | Licence | Used for                                                                 |
-| -------------------- | ------- | ------------------------------------------------------------------------ |
-| pixi.js 8            | MIT     | Prize Machine, Peg Drop, Piñata, Mole Madness rendering (separate chunk) |
-| zod 4 (`zod/mini`)   | MIT     | Result contract and config schemas                                       |
-| react / react-dom 19 | MIT     | Peer dependency                                                          |
+| Package              | Licence | Used for                                                       |
+| -------------------- | ------- | -------------------------------------------------------------- |
+| pixi.js 8            | MIT     | Slots, Plinko, Piñata, Whack-a-Mole rendering (separate chunk) |
+| zod 4 (`zod/mini`)   | MIT     | Result contract and config schemas                             |
+| react / react-dom 19 | MIT     | Peer dependency                                                |

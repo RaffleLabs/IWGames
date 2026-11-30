@@ -50,6 +50,8 @@ async function finish(
   const before = await page.screenshot();
   await play(page, game);
   await waitState(page, 'revealed');
+  // The win / no-win stamp crosses the game for a moment; the picture is judged once it has gone.
+  await expect(page.locator('.iw-stamp')).toHaveCount(0);
   await page.waitForTimeout(500);
   return before;
 }
@@ -62,14 +64,15 @@ for (const reels of [3, 5]) {
       await finish(page, 'slots', force, { reels });
       const c = await canvasBox(page);
       const sx = c.width / 600;
-      // The cabinet is 540 wide (the lever has the rest), with a 40px frame each side.
-      const reelW = 460 / reels;
-      // The middle 60px square of each payline cell (cells are 120 tall, the payline is the middle row).
+      // The reel window starts 46px in and is 508 wide; it is 300 tall from 74 down, and the payline is
+      // its middle row.
+      const reelW = 508 / reels;
+      // The middle 60px square of each payline cell.
       const cells = await Promise.all(
         Array.from({ length: reels }, (_, i) =>
           clip(page, {
-            x: Math.round(c.x + (40 + (i + 0.5) * reelW - 30) * sx),
-            y: Math.round(c.y + (40 + 180 - 30) * sx),
+            x: Math.round(c.x + (46 + (i + 0.5) * reelW - 30) * sx),
+            y: Math.round(c.y + (74 + 150 - 30) * sx),
             w: Math.round(60 * sx),
             h: Math.round(60 * sx),
           }),
@@ -145,16 +148,19 @@ test('piñata: a prize is drawn in the middle on a win, and nothing but the floo
   expect(lost).toBeLessThan(200);
 });
 
-test('mole madness: the sign the last mole holds up shows a prize on a win and is blank on a loss', async ({
+test('whack-a-mole: the sign the last mole holds up shows a prize on a win and is blank on a loss', async ({
   page,
 }) => {
   const canvasShot = async () => {
     const c = await canvasBox(page);
+    // Just inside the edge: the canvas has rounded corners, and the gold or red outline the page
+    // puts round a finished game shows through them.
+    const m = Math.round(c.width * 0.06);
     return clip(page, {
-      x: Math.round(c.x),
-      y: Math.round(c.y),
-      w: Math.round(c.width),
-      h: Math.round(c.height),
+      x: Math.round(c.x) + m,
+      y: Math.round(c.y) + m,
+      w: Math.round(c.width) - m * 2,
+      h: Math.round(c.height) - m * 2,
     });
   };
   // Same seed, so the same mole comes up in the same hole each time. Only what is on the sign may differ.

@@ -125,6 +125,13 @@ shattering tiles on Gems, a wheel that can be turned by hand, a ball that can be
 tap-to-stamp Bingo, a swinging stick on Piñata, a mallet on Mole Madness, a scratching coin on Scratch Card.
 See `DECISIONS.md` items 45 to 47 and `e2e/interaction.spec.ts`.
 
+## After phone testing (30 November)
+
+Names back to Slots, Plinko and Whack-a-Mole; a win / no-win stamp; Slots redrawn as a real machine;
+Whack-a-Mole hammer, auto-start and a CSS bug fixed; smoother scratching; a calmer reveal-all list. See
+`DECISIONS.md` items 48 to 54. Still behind the competitors Liam recorded: they use full illustrated
+background scenes per game, which need new artwork.
+
 ## Known issues and what's next
 
 - No error boundary around a game chunk that fails to load (a remount retries; there is no "Try again" button).

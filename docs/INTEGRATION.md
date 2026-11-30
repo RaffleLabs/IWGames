@@ -102,5 +102,5 @@ step; it is listed under "what's next" in `PROGRESS.md`). Record the pack in `AS
 - [ ] Real adapter written and covered by a platform test (retry, order, authorisation).
 - [ ] `tiersFromVerityPrizes` given `meta.image_url` for prize images, if operators upload them.
 - [ ] Content-Security-Policy allows inline `<style>` (the package ships its CSS in the components) or a nonce is added.
-- [ ] Meta ad review: Prize Machine (id `slots`) uses fruit/treasure/arcade themes and no casino wording; check operator-entered copy too.
+- [ ] Meta ad review: Slots uses fruit/treasure/arcade themes and no casino wording; check operator-entered copy too.
 - [ ] Visual baselines regenerated on the CI runner (`pnpm e2e --update-snapshots`) and committed.

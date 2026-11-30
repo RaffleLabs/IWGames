@@ -39,7 +39,7 @@ export function Summary(p: Props) {
   const listRef = useRef<HTMLUListElement>(null);
   const hidden = n - start;
   // A handful of tickets get a beat each; a big batch speeds up so the whole list takes a few seconds.
-  const gap = Math.max(110, Math.min(420, 2400 / Math.max(1, hidden)));
+  const gap = Math.max(90, Math.min(320, 2000 / Math.max(1, hidden)));
   const done = count >= n;
   const tierOf = (r: RevealRecord) =>
     r.displayed.kind === 'win'
@@ -51,7 +51,8 @@ export function Summary(p: Props) {
     const before = reveals[count - 1];
     const wait = count === start ? 350 : before && tierOf(before) ? gap * 1.25 : gap;
     const t = setTimeout(() => {
-      p.sound.play(tierOf(reveals[count]!) ? 'win-small' : 'tick');
+      // Only a win makes a sound; a run of ticks for every loss was a lot of noise.
+      if (tierOf(reveals[count]!)) p.sound.play('win-small');
       setCount((c) => c + 1);
     }, wait);
     return () => clearTimeout(t);
@@ -99,9 +100,6 @@ export function Summary(p: Props) {
               <small>{done ? 'Total won' : 'Won so far'}</small>
               <b key={total.count}>{total.count > 0 ? total.label : done ? 'No wins' : '–'}</b>
             </div>
-            <div className="iw-sum-bar" aria-hidden="true">
-              <i style={{ width: `${(count / n) * 100}%` }} />
-            </div>
             <p>
               {done
                 ? `${n} ${n === 1 ? 'ticket' : 'tickets'} · ${total.count === 0 ? 'no wins' : `won ${total.label}`}`
@@ -139,9 +137,7 @@ export function Summary(p: Props) {
                   {tier ? <span className="iw-chip">Win</span> : <Icon name="miss" />}
                   <span className="iw-sr">{tier ? 'Won' : 'Lost'}</span>
                 </>
-              ) : (
-                <span className="iw-cover" aria-label="Not revealed yet" />
-              )}
+              ) : null}
             </li>
           );
         })}

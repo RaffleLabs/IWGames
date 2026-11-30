@@ -1,4 +1,4 @@
-# Peg Drop (id `plinko`)
+# Plinko
 
 **Component:** `@rafflelabs/iw-games/games/plinko` · **Rendering:** PixiJS v8 · **Skins:** Arcade Drop (`arcade`), Sweet Drop (`sweet`)
 

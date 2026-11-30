@@ -152,3 +152,27 @@ Each entry is a choice made during the overnight build that you may want to reve
     with reduced motion).
 47. **If the canvas cannot start, the reason is logged** (`[iw-games] canvas unavailable`) so an integrator can
     see why; the game still gives its result.
+
+## Added after phone testing and the competitor recordings (30 November)
+
+48. **The three games are called Slots, Plinko and Whack-a-Mole again**, at Liam's request. This reverses
+    decision 34. "Plinko" (Hasbro) and "Whack-a-Mole" (Mattel) are registered trade marks, so take advice
+    before using those names in adverts; an operator can still override any title in config.
+49. **Win or no win is stamped across the game** for about a second and a half ("YOU WON! £50" in gold, or
+    the no-win heading in red), then clears and leaves the finished game in view. The stage keeps a gold or
+    red outline and the card below is coloured the same way. Slots also shows the prize on the machine.
+50. **Slots was redrawn as a slot machine**: white reel strips, one full row with half-rows above and below,
+    shaded drum edges, a metal window frame, a marquee and base with chasing bulbs. The lever was removed.
+    Reels stop quickly by themselves (STOP still brings the next stop forward).
+51. **Whack-a-Mole starts by itself** after 0.7s so there is something to hit; they stay up longer; every tap
+    swings a wooden hammer drawn in the page (it answers the finger at once) and a bonk shows "BONK!".
+52. **A real bug behind "Whack-a-Mole is buggy":** three canvas games registered their own CSS under one
+    shared style name. React keeps one style per name, so whichever game was shown second on a page lost its
+    CSS; for Whack-a-Mole that was the layout of the tap targets. Each game now has its own style name, and
+    a test guards it.
+53. **Scratching was rewritten for phones**: strokes are joined into lines (a fast finger used to leave dots),
+    positions are measured once per stroke instead of on every movement, every finger position the phone
+    reports is used, and the foil-dust effect was removed.
+54. **The reveal-all list was calmed down**: rows simply appear one after another, wins in gold and losses
+    small and muted; no placeholders, shimmer, flipping, progress bar or per-loss sound. Decision 41 otherwise
+    stands.

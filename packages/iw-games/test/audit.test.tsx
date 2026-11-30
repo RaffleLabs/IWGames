@@ -306,3 +306,26 @@ describe('server render then hydrate', () => {
     expect(errors.map((e) => String(e[0]).slice(0, 200))).toEqual([]);
   });
 });
+
+describe('styles shared between games', () => {
+  // React keeps one <style> per href. Two games that put different CSS under the same href would
+  // each lose theirs whenever the other was shown first on the page (it broke Whack-a-Mole's holes).
+  it('every href carries the same CSS wherever it is used', async () => {
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const dir = join(__dirname, '../src/games');
+    const seen = new Map<string, string>();
+    for (const game of readdirSync(dir)) {
+      const src = readFileSync(join(dir, game, 'Stage.tsx'), 'utf8');
+      for (const m of src.matchAll(/<style href="([^"]+)" precedence="iw">\s*\{([^}]+)\}\s*<\/style>/g)) {
+        const [, href, body] = m as unknown as [string, string, string];
+        expect(seen.get(href) ?? body, `${game}: href "${href}"`).toBe(body);
+        seen.set(href, body);
+      }
+      expect(src.match(/<style href=/g)?.length ?? 0, `${game}: every <style> was checked`).toBe(
+        [...src.matchAll(/<style href="[^"]+" precedence="iw">\s*\{[^}]+\}\s*<\/style>/g)].length,
+      );
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(8);
+  });
+});

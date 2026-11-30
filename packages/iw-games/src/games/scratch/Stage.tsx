@@ -24,17 +24,15 @@ const css = /* css */ `
 .iw-fleck{position:absolute;left:50%;top:50%;width:9%;height:9%;border-radius:2px;background:#e9edf2;pointer-events:none;animation:iw-fleck .5s ease-out both}
 @keyframes iw-fleck{from{transform:translate(-50%,-50%) rotate(0);opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(200deg);opacity:0}}
 .iw-scratch-actions{display:flex;justify-content:center}
-.iw-scratch-coin{position:absolute;left:0;top:0;width:15%;aspect-ratio:1;margin:-7.5%;border-radius:50%;z-index:3;pointer-events:none;background:radial-gradient(circle at 34% 28%,#fff6c9,var(--iw-gold) 55%,color-mix(in oklab,var(--iw-gold) 60%,#000));box-shadow:inset 0 0 0 3px rgba(255,255,255,.35),0 6px 10px rgba(0,0,0,.45);opacity:0;transition:opacity .15s}
+.iw-scratch-coin{position:absolute;left:0;top:0;width:15%;aspect-ratio:1;margin:-7.5%;border-radius:50%;z-index:3;pointer-events:none;background:radial-gradient(circle at 34% 28%,#fff6c9,var(--iw-gold) 55%,color-mix(in oklab,var(--iw-gold) 60%,#000));box-shadow:inset 0 0 0 3px rgba(255,255,255,.35),0 6px 10px rgba(0,0,0,.45);opacity:0;transition:opacity .15s;will-change:transform}
 .iw-scratch-coin[data-on="1"]{opacity:1}
-.iw-scratch-dust{position:absolute;left:0;top:0;width:2.6%;aspect-ratio:1;border-radius:1px;z-index:2;pointer-events:none;background:var(--dust);animation:iw-scratch-dust .55s ease-in both}
-@keyframes iw-scratch-dust{from{transform:translate(var(--x),var(--y)) rotate(0);opacity:1}to{transform:translate(calc(var(--x) + var(--dx)),calc(var(--y) + var(--dy))) rotate(300deg);opacity:0}}
 .iw-scratch-twinkle{position:absolute;left:10%;top:8%;width:24%;height:24%;pointer-events:none;background:#fff;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:iw-scratch-twinkle .7s .1s ease-out both}
 @keyframes iw-scratch-twinkle{0%{transform:scale(0);opacity:0}40%{transform:scale(1) rotate(40deg);opacity:1}100%{transform:scale(0) rotate(90deg);opacity:0}}
 .iw-scratch-cell[data-match="1"]{animation:iw-scratch-hop .5s calc(var(--n)*90ms) cubic-bezier(.3,1.5,.5,1) both}
 @keyframes iw-scratch-hop{40%{transform:translateY(-10%) scale(1.1)}}
 `;
 
-const RES = 128;
+const RES = 160;
 const GRID = 6;
 
 /** Paints the foil on one panel: the brushed-metal picture if it is there, a drawn sheen if not. */
@@ -99,31 +97,17 @@ export function ScratchStage({
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const coverage = useRef<Set<number>[]>(Array.from({ length: PANELS }, () => new Set<number>()));
   const lastScratch = useRef(0);
-  // Under the finger: a coin doing the scratching, and bits of foil coming away. Both are moved
-  // directly (no re-render), so scratching stays smooth on slow phones.
+  // Under the finger: a coin doing the scratching. It is moved directly (no re-render).
   const coin = useRef<HTMLSpanElement>(null);
   const card = useRef<HTMLDivElement>(null);
-  const dustAt = useRef(0);
-  const dustN = useRef(0);
-  const lift = () => coin.current?.setAttribute('data-on', '0');
-  const follow = (x: number, y: number, now: number) => {
-    const el = card.current;
-    if (!el || pace !== 'normal') return;
-    const r = el.getBoundingClientRect();
-    const px = x - r.left;
-    const py = y - r.top;
-    if (coin.current) {
-      coin.current.style.transform = `translate(${px}px,${py}px)`;
-      coin.current.setAttribute('data-on', '1');
-    }
-    if (now - dustAt.current < 45 || el.querySelectorAll('.iw-scratch-dust').length > 16) return;
-    dustAt.current = now;
-    const n = dustN.current++;
-    const bit = document.createElement('span');
-    bit.className = 'iw-scratch-dust';
-    bit.style.cssText = `--x:${px}px;--y:${py}px;--dx:${Math.cos(n * 2.4) * 26}px;--dy:${22 + (n % 5) * 9}px;--dust:${n % 2 ? skin.look.foilA : skin.look.foilB}`;
-    bit.addEventListener('animationend', () => bit.remove());
-    el.append(bit);
+  /** Where the card and its panels are on screen, measured once per stroke, not once per movement. */
+  const geo = useRef<{ card: DOMRect; panels: DOMRect[] } | null>(null);
+  /** The last point scratched, so a fast finger leaves a line, not a row of dots. */
+  const last = useRef<{ i: number; x: number; y: number } | null>(null);
+  const lift = () => {
+    coin.current?.setAttribute('data-on', '0');
+    geo.current = null;
+    last.current = null;
   };
 
   // Foil: drawn straight away, then repainted from the picture when it arrives. A panel the player
@@ -169,37 +153,68 @@ export function ScratchStage({
     if (uncover(i)) steps.advance();
   };
 
-  const scratchAt = (e: ReactPointerEvent<HTMLDivElement>) => {
-    // Only a touch, or a pressed mouse or pen, scratches: hovering does nothing.
-    if (!interactive || (e.pointerType !== 'touch' && e.buttons === 0)) return;
-    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-panel]');
-    if (!target) return;
-    const i = Number(target.dataset.panel);
+  const scratchPoint = (cx: number, cy: number) => {
+    const g = geo.current;
+    if (!g) return;
+    const i = g.panels.findIndex((r) => cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom);
     const canvas = canvases.current[i];
-    if (!canvas || openRef.current.includes(i)) return;
-    const rect = target.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * RES;
-    const y = ((e.clientY - rect.top) / rect.height) * RES;
+    if (i < 0 || !canvas || openRef.current.includes(i)) {
+      last.current = null;
+      return;
+    }
+    const rect = g.panels[i]!;
+    const x = ((cx - rect.left) / rect.width) * RES;
+    const y = ((cy - rect.top) / rect.height) * RES;
+    const from = last.current?.i === i ? last.current : { i, x, y };
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.globalCompositeOperation = 'destination-out';
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.lineWidth = RES * 0.36;
       ctx.beginPath();
-      ctx.arc(x, y, RES * 0.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(x + 0.01, y + 0.01);
+      ctx.stroke();
     }
+    last.current = { i, x, y };
     const cell = RES / GRID;
-    for (let gy = 0; gy < GRID; gy++)
-      for (let gx = 0; gx < GRID; gx++)
-        if (Math.hypot((gx + 0.5) * cell - x, (gy + 0.5) * cell - y) < RES * 0.22)
-          coverage.current[i]!.add(gy * GRID + gx);
+    // Count what the stroke uncovered: the grid squares near its two ends and its middle.
+    for (const [px, py] of [
+      [x, y],
+      [(x + from.x) / 2, (y + from.y) / 2],
+    ] as const)
+      for (let gy = 0; gy < GRID; gy++)
+        for (let gx = 0; gx < GRID; gx++)
+          if (Math.hypot((gx + 0.5) * cell - px, (gy + 0.5) * cell - py) < RES * 0.22)
+            coverage.current[i]!.add(gy * GRID + gx);
+    if (coverage.current[i]!.size >= GRID * GRID * 0.5) reveal(i);
+  };
+
+  const scratchAt = (e: ReactPointerEvent<HTMLDivElement>) => {
+    // Only a touch, or a pressed mouse or pen, scratches: hovering does nothing.
+    if (!interactive || (e.pointerType !== 'touch' && e.buttons === 0)) return;
+    const el = e.currentTarget;
+    if (!geo.current) {
+      geo.current = {
+        card: el.getBoundingClientRect(),
+        panels: [...el.querySelectorAll('[data-panel]')].map((p) => p.getBoundingClientRect()),
+      };
+      if (e.type === 'pointerdown') el.setPointerCapture?.(e.pointerId);
+    }
+    // Phones report several finger positions per frame; using them all keeps the line smooth.
+    const points = e.nativeEvent.getCoalescedEvents?.() ?? [];
+    for (const p of points.length ? points : [e]) scratchPoint(p.clientX, p.clientY);
+    if (coin.current && pace === 'normal') {
+      const c = geo.current.card;
+      coin.current.style.transform = `translate3d(${e.clientX - c.left}px,${e.clientY - c.top}px,0)`;
+      coin.current.setAttribute('data-on', '1');
+    }
     steps.touch();
     const now = performance.now();
-    follow(e.clientX, e.clientY, now);
-    if (now - lastScratch.current > 80) {
+    if (now - lastScratch.current > 90) {
       lastScratch.current = now;
       sfx('scratch');
     }
-    if (coverage.current[i]!.size >= GRID * GRID * 0.5) reveal(i);
   };
 
   const allOpen = open.length >= PANELS;

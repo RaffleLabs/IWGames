@@ -1,4 +1,4 @@
-# Mole Madness (id `whack`)
+# Whack-a-Mole
 
 **Component:** `@rafflelabs/iw-games/games/whack` · **Rendering:** PixiJS v8 · **Skins:** Garden Moles (`garden`), Moon Critters (`moon`)
 

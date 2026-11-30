@@ -7,7 +7,7 @@ import { expectRevealed, open, ready } from './helpers';
  * decided: however the player uses them, the game ends on the forced outcome.
  */
 for (const force of ['lose', 'win:t1', 'win:t3'] as const) {
-  test(`prize machine, ${force}: stopping every reel early, or pulling the lever and never stopping, ends the same`, async ({
+  test(`slots, ${force}: stopping every reel early, or never stopping one, ends the same`, async ({
     page,
   }) => {
     await open(page, 'slots', { force, revealAll: 0 });
@@ -22,11 +22,7 @@ for (const force of ['lose', 'win:t1', 'win:t3'] as const) {
 
     await open(page, 'slots', { force, revealAll: 0 });
     await ready(page, 'slots');
-    const lever = await page.locator('[data-iw-lever]').boundingBox();
-    await page.mouse.move(lever!.x + lever!.width / 2, lever!.y + 10);
-    await page.mouse.down();
-    await page.mouse.move(lever!.x + lever!.width / 2, lever!.y + 70, { steps: 4 });
-    await page.mouse.up();
+    await page.locator('[data-iw-action="spin"]').click();
     await expect(page.locator('[data-iw-action="spin"]')).toHaveText('STOP');
     await expectRevealed(page, force);
   });
@@ -52,7 +48,7 @@ for (const force of ['lose', 'win:t1', 'win:t3'] as const) {
     }
   });
 
-  test(`peg drop, ${force}: letting the ball go from the far left or far right ends the same`, async ({
+  test(`plinko, ${force}: letting the ball go from the far left or far right ends the same`, async ({
     page,
   }) => {
     for (const at of [0.05, 0.95]) {
