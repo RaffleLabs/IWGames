@@ -1,8 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { sameOutcome } from '../src/kit/contract';
 import { cellKey, tally } from '../src/kit/game';
+import { balloonDefinition } from '../src/games/balloon';
+import { POPS } from '../src/games/balloon/plan';
 import { bingoDefinition } from '../src/games/bingo';
 import { bingoNearMiss, completeLines, LINES, markedAfter, maxInAnyLine } from '../src/games/bingo/plan';
+import { clawDefinition } from '../src/games/claw';
+import { duckDefinition } from '../src/games/duck';
 import { gemsDefinition } from '../src/games/gems';
 import { gemsNearMiss, PICKS } from '../src/games/gems/plan';
 import { pinataDefinition } from '../src/games/pinata';
@@ -251,9 +257,55 @@ describe('Piñata and Whack-a-Mole (no skill implied)', () => {
       expect(stage).not.toMatch(/score|points|combo|streak/);
     }
     // No stage anywhere is handed the result: they only ever see a plan.
-    for (const game of ['scratch', 'wheel', 'gems', 'slots', 'plinko', 'bingo', 'pinata', 'whack']) {
+    for (const game of [
+      'scratch',
+      'wheel',
+      'gems',
+      'slots',
+      'plinko',
+      'bingo',
+      'pinata',
+      'whack',
+      'claw',
+      'duck',
+      'balloon',
+    ]) {
       const stage = readFileSync(join(__dirname, `../src/games/${game}/Stage.tsx`), 'utf8');
       expect(stage, game).not.toMatch(/\bresult\b|TicketResult|\.outcome\b/);
     }
+  });
+});
+
+describe('Claw Machine, Hook a Duck and Balloon Pop (the choice never matters)', () => {
+  it('a plan holds one find for the whole ticket, not one per capsule, duck or balloon', () => {
+    for (const tiers of TIER_SETS) {
+      for (const [i, r] of makeResults(`pick:${tiers.length}`, tiers, LOSSES).entries()) {
+        const won = r.outcome.kind === 'win';
+        const claw = clawDefinition.plan(inputFor(clawDefinition, r, tiers, i));
+        const duck = duckDefinition.plan(inputFor(duckDefinition, r, tiers, i));
+        const balloon = balloonDefinition.plan(inputFor(balloonDefinition, r, tiers, i));
+        // Nothing in the machine or the pond is marked as a prize: there is no "right" one to miss.
+        for (const c of claw.capsules) expect(Object.keys(c).sort()).toEqual(['c', 'row', 'x']);
+        expect(duck.colors.every((c) => typeof c === 'number')).toBe(true);
+        expect('tier' in claw.inside).toBe(won);
+        expect('tier' in duck.under).toBe(won);
+        // Balloons: a loss is exactly three empty balloons; a win shows empties and then its prize,
+        // and nothing after it. No plan ever shows a prize the ticket did not win.
+        const prizes = balloon.finds.filter((f) => 'tier' in f);
+        expect(prizes).toHaveLength(won ? 1 : 0);
+        expect(balloon.finds.length).toBeLessThanOrEqual(POPS);
+        if (won) expect('tier' in balloon.finds.at(-1)!).toBe(true);
+        else expect(balloon.finds).toHaveLength(POPS);
+      }
+    }
+  });
+  it('the claw always comes back with a capsule: its trip takes the same time for a win and a loss', () => {
+    const tiers = TIER_SETS[2]!;
+    const settle = new Set<number>();
+    for (const [i, r] of makeResults('claw:trip', tiers, 400).entries())
+      settle.add(clawDefinition.plan(inputFor(clawDefinition, r, tiers, i)).settle);
+    expect(settle.size).toBe(1);
+    const stage = readFileSync(join(__dirname, '../src/games/claw/Stage.tsx'), 'utf8').toLowerCase();
+    expect(stage).not.toMatch(/slip|miss|fail|almost/);
   });
 });

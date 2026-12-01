@@ -2,7 +2,19 @@ import * as z from 'zod/mini';
 import { SYMBOL_IDS } from '../art/symbols';
 import { imageUrlSchema } from './contract';
 
-export const GAME_IDS = ['scratch', 'wheel', 'gems', 'slots', 'plinko', 'bingo', 'pinata', 'whack'] as const;
+export const GAME_IDS = [
+  'scratch',
+  'wheel',
+  'gems',
+  'slots',
+  'plinko',
+  'bingo',
+  'pinata',
+  'whack',
+  'claw',
+  'duck',
+  'balloon',
+] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 const hex = z.string().check(z.regex(/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'Expected a hex colour'));

@@ -97,8 +97,25 @@ for (const game of GAMES) {
           expect(spoken).toContain(won ? 'landed in £50 Site Credit' : 'landed in an empty slot');
         } else if (game === 'pinata') {
           expect(spoken).toContain(won ? 'A prize fell out: £50 Site Credit' : 'Only sweets fell out');
-        } else {
+        } else if (game === 'whack') {
           expect(spoken).toContain(won ? 'holds up a prize: £50 Site Credit' : 'holds up an empty sign');
+        } else if (game === 'claw') {
+          expect(spoken).toContain(
+            won ? 'The capsule held a prize: £50 Site Credit' : 'The capsule was empty',
+          );
+          await expect(stage.locator('.iw-claw-prize')).toHaveAttribute('data-prize', won ? '1' : '0');
+        } else if (game === 'duck') {
+          expect(spoken).toContain(
+            won ? 'Under the duck is a prize: £50 Site Credit' : 'no prize under the duck',
+          );
+          await expect(stage.locator('.iw-duck-belly')).toHaveAttribute('data-prize', won ? '1' : '0');
+        } else {
+          expect(spoken).toContain(
+            won ? 'A balloon held a prize: £50 Site Credit' : 'The balloons were empty',
+          );
+          await expect(stage.locator('.iw-balloon-in[data-prize="1"]')).toHaveCount(won ? 1 : 0);
+          // A loss is exactly three empty balloons; a win ends on its prize.
+          if (!won) await expect(stage.locator('.iw-balloon-in[data-prize="0"]')).toHaveCount(3);
         }
       });
     }

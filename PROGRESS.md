@@ -30,6 +30,9 @@ push access to RaffleLabs/IWGames was refused for the overnight session, so the 
 | Bingo                | DOM + CSS         | Classic Hall, Neon Night                  | pass        | pass          | 56         | 0.65 s       |
 | Piñata               | PixiJS 8          | Fiesta Star, Rainbow Burst                | pass        | pass          | 51         | 1.36 s       |
 | Whack-a-Mole         | PixiJS 8          | Garden Moles, Moon Critters               | pass        | pass          | 51         | 1.41 s       |
+| Claw Machine         | DOM + SVG + CSS   | Arcade, Candy Shop                        | pass        | pass          | see below  | not measured |
+| Hook a Duck          | DOM + SVG + CSS   | Fairground, Rainbow Ducks                 | pass        | pass          | see below  | not measured |
+| Balloon Pop          | DOM + SVG + CSS   | Party, Brand Colours                      | pass        | pass          | see below  | not measured |
 
 Budgets: 45fps at 4× CPU throttle, 1.5 s on Fast 3G. Screenshots of every game (start, win, loss; three brand
 colours; light and dark; mobile and desktop) are in `docs/screenshots/`.
@@ -132,6 +135,25 @@ Whack-a-Mole hammer, auto-start and a CSS bug fixed; smoother scratching; a calm
 `DECISIONS.md` items 48 to 54. Still behind the competitors Liam recorded: they use full illustrated
 background scenes per game, which need new artwork.
 
+## Three more games (1 December)
+
+Claw Machine, Hook a Duck and Balloon Pop, all drawn in code (no new picture files) and all DOM games, so
+none of them loads Pixi. See `DECISIONS.md` items 66 to 70.
+
+Checks on 1 December: 190 logic tests pass. Browser tests: the full run (390 tests on iPhone, Android and
+desktop profiles) had 362 pass and 6 fail. Two were real faults in the new games and are fixed (the claw
+could not be started from the keyboard on the first key; two replays of Hook a Duck differed by a fraction
+of a pixel). One was a test that plays every game inside a 60-second limit; with eleven games it now has
+120 seconds, the same as its neighbours, and checks exactly what it did before. Three were the wheel,
+Plinko and Bingo accessibility tests timing out while other work was using the machine; they pass when run
+one at a time. After the fixes every test for the three new games passes on all three profiles (93 tests),
+and the six failures pass when re-run. The full run was not repeated after the fixes.
+
+Frame rate at 4x CPU slowdown, 1 December: Claw Machine 58 to 60, Hook a Duck 58 to 60, Balloon Pop 46 to 51.
+The test machine was slow that day: in the same runs Scratch Card read 40, Gems 42 to 47 and Bingo 42 to 43
+(they read 56 to 57 on 30 November), so the 45fps check should be repeated on a quiet machine. Fast 3G load
+time was not measured for the new games.
+
 ## Known issues and what's next
 
 - No error boundary around a game chunk that fails to load (a remount retries; there is no "Try again" button).
@@ -146,6 +168,8 @@ background scenes per game, which need new artwork.
 - The illustrated art is AI-generated; ownership and likeness check still to do (`ASSETS.md`).
 - Tests still missing: hydration of a server-rendered page, long operator text at 320px, the theme prop
   changing mid-game in a browser, 10+ tiers on screen.
+- Claw Machine, Hook a Duck and Balloon Pop are drawn in code: the ducks, capsules, claw and balloons would
+  look better as illustrated art in the style of the other games.
 - Not built: Domino Run (RaffleX's newest), more skins, background music beyond a simple loop.
 
 ## For a new session

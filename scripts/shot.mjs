@@ -1,5 +1,5 @@
 // Ad-hoc screenshot helper for looking at a game by hand:
-//   node scripts/shot.mjs "<query string>" out.png [waitForState] [width] [height] [action]
+//   node scripts/shot.mjs "<query string>" out.png [waitForState] [width] [height] [action]   (action: click=sel;tap=sel;wait=ms;key=K)
 import { chromium } from '@playwright/test';
 const [query, out, waitState = 'ready', w = '375', h = '667', action = ''] = process.argv.slice(2);
 const browser = await chromium.launch({
@@ -26,6 +26,8 @@ for (const a of action.split(';').filter(Boolean)) {
   const kind = a.slice(0, a.indexOf('='));
   const arg = a.slice(a.indexOf('=') + 1);
   if (kind === 'click') await page.locator(arg).first().click();
+  // For things that never hold still (a real click waits for the target to stop moving).
+  if (kind === 'tap') await page.locator(arg).first().dispatchEvent('click');
   if (kind === 'wait') await page.waitForTimeout(+arg);
   if (kind === 'key') await page.keyboard.press(arg);
 }

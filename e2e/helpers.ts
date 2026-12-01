@@ -1,7 +1,19 @@
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-export const GAMES = ['scratch', 'wheel', 'gems', 'slots', 'plinko', 'bingo', 'pinata', 'whack'] as const;
+export const GAMES = [
+  'scratch',
+  'wheel',
+  'gems',
+  'slots',
+  'plinko',
+  'bingo',
+  'pinata',
+  'whack',
+  'claw',
+  'duck',
+  'balloon',
+] as const;
 export type Game = (typeof GAMES)[number];
 export const PIXI_GAMES: readonly Game[] = ['slots', 'plinko', 'pinata', 'whack'];
 export const OUTCOMES = ['lose', 'win:t1', 'win:t2', 'win:t3', 'win:t4'] as const;
@@ -64,6 +76,20 @@ export async function play(page: Page, game: Game) {
       return;
     case 'whack':
       return page.locator('[data-hole="4"]').click();
+    case 'claw':
+      return act('grab').click();
+    case 'duck':
+      // The ducks never stop moving, so the click is sent straight to one (a real click would wait
+      // for it to hold still).
+      return page.locator('[data-duck="2"]').dispatchEvent('click');
+    case 'balloon':
+      for (const b of [0, 5, 10]) {
+        const balloon = page.locator(`[data-balloon="${b}"]`);
+        if (await balloon.isDisabled()) break;
+        await balloon.dispatchEvent('click');
+        await page.waitForTimeout(150);
+      }
+      return;
   }
 }
 

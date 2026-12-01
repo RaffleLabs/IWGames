@@ -206,3 +206,18 @@ Each entry is a choice made during the overnight build that you may want to reve
     empty box.
 65. **Slots shows the prize on its marquee**, clear of the reels. **The Plinko ball has a dark rim** so it
     still shows when it comes to rest on a slot of its own colour.
+
+## Added with Claw Machine, Hook a Duck and Balloon Pop (1 December)
+
+66. **Three pick-one games, and the pick never matters.** In all three the plan holds one find for the
+    ticket (what is in the capsule, under the duck, in each pop), not a prize hidden in one particular place.
+    Whatever the player chooses shows it. This is the same rule as Gems and Scratch Card.
+67. **The claw always comes back with a capsule.** Real claw machines are built round the claw slipping; that
+    is a near-miss, so ours cannot slip, drop or close on air. A losing ticket's capsule is simply empty, and
+    the trip takes the same time either way.
+68. **Nothing unchosen is ever opened.** The other ducks stay the right way up, the other capsules stay
+    shut and the unpopped balloons float away, so a loss never shows "where the prize was".
+69. **Balloon Pop gives three pops; a win stops at its prize.** A loss is exactly three empty balloons. The
+    counter shows pops left and is not a score.
+70. **Skin lists ship as one shared file.** The registry needs every game's skins for pickers; eleven tiny
+    files became one (and the shared kit dropped from 40.0 KB to 37.7 KB with three more games in it).

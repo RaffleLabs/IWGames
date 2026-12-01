@@ -79,6 +79,8 @@ test('every game shows the sound toggle with its state exposed to assistive tech
 test('long prize names and small screens: nothing overlaps the stage or leaves the screen', async ({
   page,
 }) => {
+  // One test plays every game in turn; with eleven games that needs the same budget as the loops below.
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 320, height: 568 });
   for (const game of GAMES) {
     await page.goto(`/?bare=1&game=${game}&tickets=2&title=0&long=1&force=win:t1,win:t2`);

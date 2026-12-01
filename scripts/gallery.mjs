@@ -6,7 +6,19 @@ import { mkdirSync } from 'node:fs';
 
 const out = process.argv[2] ?? 'shots/gallery';
 mkdirSync(out, { recursive: true });
-const GAMES = ['scratch', 'wheel', 'gems', 'slots', 'plinko', 'bingo', 'pinata', 'whack'];
+const GAMES = [
+  'scratch',
+  'wheel',
+  'gems',
+  'slots',
+  'plinko',
+  'bingo',
+  'pinata',
+  'whack',
+  'claw',
+  'duck',
+  'balloon',
+];
 const COLOURS = ['6d28d9', 'e11d48', '0d9488'];
 const browser = await chromium.launch({
   executablePath: process.env.PW_CHROME || undefined,

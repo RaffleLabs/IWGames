@@ -1,7 +1,8 @@
 # RaffleLabs instant-win games
 
 Eight instant-win games for the RaffleLabs competition platform, as one React 19 package:
-Scratch Card, Spin the Wheel, Gems, Slots, Plinko, Bingo, Piñata and Whack-a-Mole.
+Scratch Card, Spin the Wheel, Gems, Slots, Plinko, Bingo, Piñata, Whack-a-Mole, Claw Machine, Hook a Duck
+and Balloon Pop.
 
 Every game only **reveals** a result that the Verity engine has already decided. Nothing a player does can change it.
 

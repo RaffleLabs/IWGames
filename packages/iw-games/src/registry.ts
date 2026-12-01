@@ -2,7 +2,10 @@ import type { ComponentType } from 'react';
 import type { GameId } from './kit/config';
 import type { GameProps, Skin } from './kit/game';
 import { loadPixi } from './kit/pixi';
+import { balloonSkins } from './games/balloon/skins';
 import { bingoSkins } from './games/bingo/skins';
+import { clawSkins } from './games/claw/skins';
+import { duckSkins } from './games/duck/skins';
 import { gemsSkins } from './games/gems/skins';
 import { slotsSkins } from './games/slots/skins';
 import { pinataSkins } from './games/pinata/skins';
@@ -71,6 +74,9 @@ export const GAMES: Partial<Record<GameId, GameEntry>> = {
     true,
     withPixi(() => import('./games/whack/index')),
   ),
+  claw: entry('claw', 'Claw Machine', clawSkins, false, () => import('./games/claw/index')),
+  duck: entry('duck', 'Hook a Duck', duckSkins, false, () => import('./games/duck/index')),
+  balloon: entry('balloon', 'Balloon Pop', balloonSkins, false, () => import('./games/balloon/index')),
 };
 
 export function gameEntry(id: GameId): GameEntry {

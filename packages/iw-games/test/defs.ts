@@ -1,5 +1,8 @@
 import type { GameDefinition } from '../src/kit/game';
+import { balloonDefinition } from '../src/games/balloon';
 import { bingoDefinition } from '../src/games/bingo';
+import { clawDefinition } from '../src/games/claw';
+import { duckDefinition } from '../src/games/duck';
 import { gemsDefinition } from '../src/games/gems';
 import { slotsDefinition } from '../src/games/slots';
 import { pinataDefinition } from '../src/games/pinata';
@@ -18,4 +21,7 @@ export const DEFS: GameDefinition<any>[] = [
   bingoDefinition,
   pinataDefinition,
   whackDefinition,
+  clawDefinition,
+  duckDefinition,
+  balloonDefinition,
 ];

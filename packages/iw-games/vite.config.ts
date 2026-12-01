@@ -22,7 +22,12 @@ export default defineConfig({
     rollupOptions: {
       // React comes from the host app; Pixi stays a separate, shared, lazily-loaded chunk there.
       external: ['react', 'react-dom', 'react/jsx-runtime', /^pixi\.js/],
-      output: { chunkFileNames: 'shared/[name]-[hash].js' },
+      output: {
+        chunkFileNames: 'shared/[name]-[hash].js',
+        // Every game's skin list is needed by the registry (for pickers) as well as by the game, so
+        // they travel together as one small file instead of one request per game.
+        manualChunks: (id) => (/src\/games\/[^/]+\/skins\.ts$/.test(id) ? 'skins' : undefined),
+      },
     },
   },
   test: {
