@@ -162,12 +162,12 @@ export function PinataStage({
           .poly([
             0,
             0,
-            Math.cos(a - 0.11) * 260,
-            Math.sin(a - 0.11) * 260,
-            Math.cos(a + 0.11) * 260,
-            Math.sin(a + 0.11) * 260,
+            Math.cos(a - 0.07) * (i % 2 ? 280 : 220),
+            Math.sin(a - 0.07) * (i % 2 ? 280 : 220),
+            Math.cos(a + 0.07) * (i % 2 ? 280 : 220),
+            Math.sin(a + 0.07) * (i % 2 ? 280 : 220),
           ])
-          .fill({ color: p.gold, alpha: 0.5 });
+          .fill({ color: p.gold, alpha: 0.34 });
       }
       rays.position.set(CX, CY);
       rays.visible = false;

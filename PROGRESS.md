@@ -154,6 +154,20 @@ The test machine was slow that day: in the same runs Scratch Card read 40, Gems 
 (they read 56 to 57 on 30 November), so the 45fps check should be repeated on a quiet machine. Fast 3G load
 time was not measured for the new games.
 
+## Playing-experience pass (1 December, evening)
+
+A review of every game from captured frames (win and loss, phone size), then a rework: see `DECISIONS.md`
+items 71 to 77. `scripts/filmstrip.mjs` plays a ticket and saves frames through the reveal; it is how the
+review was done. `docs/ART-PROMPTS-ROUND-2.md` lists the artwork that would lift the games further
+(backgrounds, and pictures for Claw Machine, Hook a Duck and Balloon Pop).
+
+Checks: 190 logic tests pass. Full browser run after the rework: 366 passed, 2 failed, both fixed and
+re-run (a backdrop pattern showed through the middle of the Piñata canvas; the Claw Machine was too narrow
+on a 1920x1080 screen). Frame rate at 4x CPU slowdown after the rework, three runs: Piñata 47 to 49,
+Slots 50 to 61, Plinko 50 to 58, Whack-a-Mole 54 to 55; one earlier run of all games read 46 to 60. The full
+browser run was not repeated after the last small fixes; the phone-profile game, pixel and interaction
+tests were.
+
 ## Known issues and what's next
 
 - No error boundary around a game chunk that fails to load (a remount retries; there is no "Try again" button).

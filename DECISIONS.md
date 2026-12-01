@@ -221,3 +221,20 @@ Each entry is a choice made during the overnight build that you may want to reve
     counter shows pops left and is not a score.
 70. **Skin lists ship as one shared file.** The registry needs every game's skins for pickers; eleven tiny
     files became one (and the shared kit dropped from 40.0 KB to 37.7 KB with three more games in it).
+
+## Playing-experience pass (1 December)
+
+71. **Games fill a phone screen.** A game may declare a taller shape (`tall`) and every game was reshaped
+    for a portrait phone: Slots shows three full rows under a lit sign, Plinko has a taller board, the wheel
+    stands over its SPIN button, the scratch card is a ticket with a header, Hook a Duck sits in a stall and
+    the Claw Machine has a sign over the glass. Nothing about the plans changed.
+72. **"Reveal all" and "Auto-play" are quiet links, not buttons.** The game's own button is the loudest
+    thing on the screen. The links keep a 44px touch target.
+73. **The win or no-win stamp no longer covers the win.** It sits by the controls (at the top for Plinko,
+    whose reveal is at the bottom), the amount counts up, and a win flashes gold behind it.
+74. **The "Won" pill is hidden until something has been won.** "Won 0" before the first ticket read as a loss.
+75. **Machines show the top prize** (Slots sign, scratch ticket, claw sign, duck stall). It is the top tier
+    from the competition's own prize list, the same for every ticket.
+76. **The last reel in Slots takes a beat longer, on every ticket alike.** Anticipation without a near-miss:
+    the pause is the same for a win and a loss and what the reels show still passes the near-miss filter.
+77. **On a wide screen the title is one line**, so the game gets the height.

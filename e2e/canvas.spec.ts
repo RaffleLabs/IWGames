@@ -64,15 +64,15 @@ for (const reels of [3, 5]) {
       await finish(page, 'slots', force, { reels });
       const c = await canvasBox(page);
       const sx = c.width / 600;
-      // The reel window starts 46px in and is 508 wide; it is 300 tall from 74 down, and the payline is
-      // its middle row.
+      // The reel window starts 46px in and is 508 wide; it is three 150px rows from 156 down, and the
+      // payline is its middle row.
       const reelW = 508 / reels;
       // The middle 60px square of each payline cell.
       const cells = await Promise.all(
         Array.from({ length: reels }, (_, i) =>
           clip(page, {
             x: Math.round(c.x + (46 + (i + 0.5) * reelW - 30) * sx),
-            y: Math.round(c.y + (74 + 150 - 30) * sx),
+            y: Math.round(c.y + (156 + 225 - 30) * sx),
             w: Math.round(60 * sx),
             h: Math.round(60 * sx),
           }),
@@ -107,8 +107,8 @@ for (const [force, slots] of [
     const band = {
       x0: c.x + (c.width * 20) / 600,
       w: (c.width * 560) / 600 / 9,
-      y0: c.y + (c.height * 534) / 660,
-      y1: c.y + (c.height * 640) / 660,
+      y0: c.y + (c.height * 629) / 760,
+      y1: c.y + (c.height * 735) / 760,
     };
     const counts = await pixels<number[]>(
       page,
