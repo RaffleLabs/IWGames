@@ -98,7 +98,9 @@ for (const game of GAMES) {
         } else if (game === 'pinata') {
           expect(spoken).toContain(won ? 'A prize fell out: £50 Site Credit' : 'Only sweets fell out');
         } else if (game === 'whack') {
-          expect(spoken).toContain(won ? 'holds up a prize: £50 Site Credit' : 'holds up an empty sign');
+          expect(spoken).toContain(
+            won ? 'holds up a prize: £50 Site Credit' : 'holds up a sign with a cross: no prize',
+          );
         } else if (game === 'claw') {
           expect(spoken).toContain(
             won ? 'The capsule held a prize: £50 Site Credit' : 'The capsule was empty',

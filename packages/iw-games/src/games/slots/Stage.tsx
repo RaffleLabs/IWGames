@@ -169,17 +169,27 @@ export function SlotsStage({
         .stroke({ width: 10, color: p.gold });
       bar.alpha = 0;
       cabinet.addChild(marks, bar);
-      // Sparks thrown from the payline on a win.
-      const sparks = Array.from({ length: 18 }, (_, k) => {
-        const g = new PIXI.Graphics().poly([0, -9, 5, 0, 0, 9, -5, 0]).fill(k % 3 ? p.gold : 0xffffff);
+      // Sparks and coins thrown from the payline on a win.
+      const sparks = Array.from({ length: 26 }, (_, k) => {
+        const g =
+          k % 2
+            ? new PIXI.Graphics()
+                .circle(0, 0, 13)
+                .fill(0xb7791f)
+                .circle(0, -1.5, 11)
+                .fill(p.gold)
+                .circle(-3, -4, 3.5)
+                .fill({ color: 0xffffff, alpha: 0.75 })
+            : new PIXI.Graphics().poly([0, -11, 6, 0, 0, 11, -6, 0]).fill(k % 3 ? p.gold : 0xffffff);
         g.visible = false;
         cabinet.addChild(g);
         const a = -Math.PI / 2 + ((k % 9) - 4) * 0.3;
         return {
           g,
-          x: 70 + (k / 17) * (W - 140),
-          vx: Math.cos(a) * 0.5,
-          vy: Math.sin(a) * (0.5 + (k % 4) * 0.12),
+          x: 70 + (k / 25) * (W - 140),
+          vx: Math.cos(a) * 0.4,
+          vy: Math.sin(a) * (0.45 + (k % 5) * 0.11),
+          coin: k % 2 === 1,
         };
       });
       const isWin = readSlots(plan).kind === 'win';
@@ -255,11 +265,12 @@ export function SlotsStage({
           if (won && !doneAt) doneAt = now;
           const since = now - doneAt;
           for (const sp of sparks) {
-            sp.g.visible = won && !s.instant && since < 900;
+            sp.g.visible = won && !s.instant && since < 1300;
             if (!sp.g.visible) continue;
-            sp.g.position.set(sp.x + sp.vx * since, y + sp.vy * since + 0.0009 * since * since);
-            sp.g.rotation = since / 120;
-            sp.g.alpha = 1 - since / 900;
+            sp.g.position.set(sp.x + sp.vx * since, y + sp.vy * since + 0.0011 * since * since);
+            if (sp.coin) sp.g.scale.x = Math.cos(since / 90 + sp.x);
+            else sp.g.rotation = since / 120;
+            sp.g.alpha = Math.min(1, (1300 - since) / 300);
           }
         },
       };

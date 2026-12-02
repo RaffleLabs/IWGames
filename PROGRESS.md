@@ -168,6 +168,17 @@ Slots 50 to 61, Plinko 50 to 58, Whack-a-Mole 54 to 55; one earlier run of all g
 browser run was not repeated after the last small fixes; the phone-profile game, pixel and interaction
 tests were.
 
+## Per-game polish (2 December)
+
+See `DECISIONS.md` items 78 to 82. Reading the code before changing it showed most of the motion asked for
+in the review was already there (shards, flights, peg flashes, ticking pointer); the stills had hidden it.
+
+Checks: 190 logic tests pass. Full browser run with the polish in place: 368 of 368 passed. The plaques
+were added after that run; the tests for the games they touch were re-run on phone and desktop profiles
+(104 passed) after fixing one real fault they found (a long prize name widened the plaque and pushed the
+Next button off a 320px screen). Frame rate could not be judged: on 2 December the test machine read 40 to
+50 for the previous commit and for this one alike, so the 45fps check needs repeating on a quiet machine.
+
 ## Known issues and what's next
 
 - No error boundary around a game chunk that fails to load (a remount retries; there is no "Try again" button).

@@ -605,14 +605,6 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
               />
             </div>
           )}
-          {shown && shownTier && pace !== 'calm' && (
-            <Celebration
-              key={shown.ticket.ticketId}
-              seed={shown.ticket.ticketId}
-              intensity={intensityFor(shownTier.rank, tiers.length)}
-              palette={theme.palette}
-            />
-          )}
         </div>
 
         <div className="iw-foot">
@@ -642,6 +634,14 @@ export function GameHost<P>(props: GameProps & { def: GameDefinition<P> }) {
           )}
         </div>
       </div>
+      {shown && shownTier && pace !== 'calm' && (
+        <Celebration
+          key={shown.ticket.ticketId}
+          seed={shown.ticket.ticketId}
+          intensity={intensityFor(shownTier.rank, tiers.length)}
+          palette={theme.palette}
+        />
+      )}
       {shown && mode === 'play' && !reduced && stamped !== s.index && (
         // A big stamp across the game for a moment, so win or no win cannot be missed. It clears by
         // itself and leaves the finished game in view.

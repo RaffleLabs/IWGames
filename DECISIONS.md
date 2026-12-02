@@ -238,3 +238,14 @@ Each entry is a choice made during the overnight build that you may want to reve
 76. **The last reel in Slots takes a beat longer, on every ticket alike.** Anticipation without a near-miss:
     the pause is the same for a win and a loss and what the reels show still passes the near-miss filter.
 77. **On a wide screen the title is one line**, so the game gets the height.
+
+## Per-game polish (2 December)
+
+78. **Confetti covers the whole game, not just the stage.** Bigger wins fire from both bottom corners; the
+    top prize also rains from above. Still seeded from the ticket, so a replay throws the same confetti.
+79. **A win has a gold sunburst behind the stamp; a no-win stamp is smaller, grey and quicker.** The loss
+    is still unmistakable, but it no longer shouts. The sunburst is still (a turning one cost frames).
+80. **Whack-a-Mole: the last sign shows a cross when there is no prize**, so a blank board is never read as
+    a picture that failed to load. The spoken text says the same.
+81. **Slots pours coins from the winning line.** Drawn in code, on a win only, after the reels have stopped.
+82. **Whack-a-Mole and Piñata show the top prize on a plaque**, like the other machines, and fill the phone.
