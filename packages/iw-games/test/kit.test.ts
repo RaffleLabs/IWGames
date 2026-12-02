@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createMockAdapter } from '../src/kit/adapter';
-import { gameConfigSchema, parseConfig } from '../src/kit/config';
+import { gameConfigSchema, parseConfig, tryParseConfig } from '../src/kit/config';
+import { pinataSkins } from '../src/games/pinata/skins';
+import { DEBRIS_SYMBOLS } from '../src/games/pinata/Stage';
 import {
   fromVerityEntry,
   LOSE,
@@ -256,6 +258,42 @@ describe('config schema', () => {
         tierSymbols: { t1: { symbol: 'star', imageUrl: 'https://x/y.png' } },
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('config safety', () => {
+  it('rejects two tiers that would look the same, and unknown symbols', () => {
+    expect(() =>
+      parseConfig({
+        game: 'scratch',
+        tierSymbols: { a: { imageUrl: 'https://x/1.png' }, b: { imageUrl: 'https://x/1.png' } },
+      }),
+    ).toThrow(/same image/);
+    expect(() =>
+      parseConfig({ game: 'scratch', tierSymbols: { a: { symbol: 'star' }, b: { symbol: 'star' } } }),
+    ).toThrow(/Two prize tiers/);
+    expect(() => parseConfig({ game: 'scratch', tierSymbols: { a: { symbol: 'unicorn' } } })).toThrow(
+      /Unknown symbol/,
+    );
+    expect(tryParseConfig({ game: 'scratch', title: '' })).toBeNull();
+    expect(tryParseConfig({ game: 'scratch', brandColor: '#12' })).toBeNull();
+    expect(tryParseConfig({ game: 'scratch', title: 'Lucky dip' })?.title).toBe('Lucky dip');
+  });
+  it('a Verity prize with no cash value is named, never priced at £0', () => {
+    expect(tiersFromVerityPrizes([{ key: 'free', name: 'Free ticket', value_pence: 0, sort: 1 }])).toEqual([
+      { id: 'free', name: 'Free ticket', rank: 1 },
+    ]);
+  });
+  it('what showers out of a piñata is never a prize symbol, in any skin, for any number of tiers', () => {
+    for (const skin of pinataSkins) {
+      for (const debris of DEBRIS_SYMBOLS) {
+        expect(skin.decoys).toContain(debris);
+        for (const n of [1, 4, 9, 14]) {
+          const map = tierSymbolMap(makeTiers(n), skin, parseConfig({ game: 'pinata' }));
+          expect([...map.values()]).not.toContain(debris);
+        }
+      }
+    }
   });
 });
 

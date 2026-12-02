@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
-const games = readdirSync(resolve(__dirname, 'src/games'));
+const games = readdirSync(resolve(import.meta.dirname, 'src/games'));
 
 export default defineConfig({
   plugins: [react()],
@@ -12,9 +12,9 @@ export default defineConfig({
     sourcemap: true,
     lib: {
       entry: {
-        index: resolve(__dirname, 'src/index.ts'),
+        index: resolve(import.meta.dirname, 'src/index.ts'),
         ...Object.fromEntries(
-          games.map((g) => [`games/${g}`, resolve(__dirname, `src/games/${g}/index.ts`)]),
+          games.map((g) => [`games/${g}`, resolve(import.meta.dirname, `src/games/${g}/index.ts`)]),
         ),
       },
       formats: ['es'],
@@ -22,7 +22,12 @@ export default defineConfig({
     rollupOptions: {
       // React comes from the host app; Pixi stays a separate, shared, lazily-loaded chunk there.
       external: ['react', 'react-dom', 'react/jsx-runtime', /^pixi\.js/],
-      output: { chunkFileNames: 'shared/[name]-[hash].js' },
+      output: {
+        chunkFileNames: 'shared/[name]-[hash].js',
+        // Every game's skin list is needed by the registry (for pickers) as well as by the game, so
+        // they travel together as one small file instead of one request per game.
+        manualChunks: (id) => (/src\/games\/[^/]+\/skins\.ts$/.test(id) ? 'skins' : undefined),
+      },
     },
   },
   test: {

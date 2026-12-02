@@ -13,10 +13,16 @@ export const ticketResultSchema = z.object({
   outcome: outcomeSchema,
 });
 
+/** An image address an operator may supply: http(s), a site-relative path, or an inline image. */
+export const IMAGE_URL = /^(https?:\/\/|\/(?!\/)|data:image\/(png|jpeg|webp|gif|avif);base64,)/i;
+export const imageUrlSchema = z
+  .string()
+  .check(z.regex(IMAGE_URL, 'Expected an http(s), site-relative or data:image URL'));
+
 export const prizeTierSchema = z.object({
   id: z.string().check(z.minLength(1)),
   name: z.string().check(z.minLength(1)),
-  imageUrl: z.optional(z.string()),
+  imageUrl: z.optional(imageUrlSchema),
   valueLabel: z.optional(z.string()),
   /** 1 is the top prize. */
   rank: z.number().check(z.int(), z.gte(1)),
@@ -115,8 +121,8 @@ export function tiersFromVerityPrizes(
       id: p.key,
       name: p.name,
       rank: i + 1,
-      valuePence: p.value_pence,
-      valueLabel: gbp(p.value_pence),
+      // A prize with no cash value (a free ticket, goods) is named, not priced: never "£0".
+      ...(p.value_pence > 0 ? { valuePence: p.value_pence, valueLabel: gbp(p.value_pence) } : {}),
       ...(p.meta?.image_url ? { imageUrl: p.meta.image_url } : {}),
     }));
 }

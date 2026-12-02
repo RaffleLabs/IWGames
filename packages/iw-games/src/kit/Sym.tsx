@@ -1,36 +1,44 @@
+import { useState } from 'react';
 import { symbolArt } from '../art/symbols';
 
-/** A symbol from the art library, or an operator's image, as an accessible inline SVG. */
+/**
+ * A symbol: the illustrated picture from the asset folder, or an operator's own image.
+ * If the picture cannot be loaded the symbol falls back to its code-drawn version, so a missing
+ * file or a blocked request never leaves a blank where a result should be.
+ */
 export function Sym({
   id,
+  base,
   imageUrl,
   label,
   hidden,
 }: {
   id: string;
+  base: string;
   imageUrl?: string;
   label?: string;
   hidden?: boolean;
 }) {
   const art = symbolArt(id);
-  const a11y = hidden ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label ?? art.label };
-  if (imageUrl) {
+  const [failed, setFailed] = useState(false);
+  const name = label ?? art.label;
+  if (failed) {
+    const a11y = hidden ? { 'aria-hidden': true } : { role: 'img', 'aria-label': name };
     return (
-      <svg className="iw-sym" viewBox="0 0 100 100" {...a11y}>
-        <image
-          href={imageUrl}
-          x="6"
-          y="6"
-          width="88"
-          height="88"
-          preserveAspectRatio="xMidYMid slice"
-          clipPath="inset(0 round 14px)"
-        />
-      </svg>
+      <svg className="iw-sym" viewBox="0 0 100 100" {...a11y} dangerouslySetInnerHTML={{ __html: art.svg }} />
     );
   }
   return (
-    <svg className="iw-sym" viewBox="0 0 100 100" {...a11y} dangerouslySetInnerHTML={{ __html: art.svg }} />
+    <img
+      className="iw-sym"
+      data-own={imageUrl ? 1 : undefined}
+      src={imageUrl ?? `${base}symbols/${id}.webp`}
+      alt={hidden ? '' : name}
+      aria-hidden={hidden || undefined}
+      draggable={false}
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
   );
 }
 

@@ -208,6 +208,26 @@ const list: SymbolArt[] = [
     ),
   },
   {
+    id: 'coins',
+    label: 'Gold coins',
+    svg: `<ellipse cx="58" cy="74" rx="30" ry="12" fill="#f57f17"/><ellipse cx="58" cy="68" rx="30" ry="12" fill="#ffb300"/><ellipse cx="58" cy="58" rx="30" ry="12" fill="#f57f17"/><ellipse cx="58" cy="52" rx="30" ry="12" fill="#ffb300"/><ellipse cx="58" cy="42" rx="30" ry="12" fill="#f57f17"/><ellipse cx="58" cy="36" rx="30" ry="12" fill="#ffca28"/><circle cx="28" cy="62" r="22" fill="#ffb300" stroke="#f57f17" stroke-width="4"/>`,
+  },
+  {
+    id: 'gold-bars',
+    label: 'Gold bars',
+    svg: `<polygon points="8,82 18,58 46,58 54,82" fill="#ffb300" stroke="#f57f17" stroke-width="3"/><polygon points="46,82 56,58 84,58 92,82" fill="#ffb300" stroke="#f57f17" stroke-width="3"/><polygon points="28,56 38,32 64,32 72,56" fill="#ffca28" stroke="#f57f17" stroke-width="3"/>`,
+  },
+  {
+    id: 'ticket',
+    label: 'Ticket',
+    svg: `<polygon points="8,34 92,22 96,40 90,44 94,58 98,60 96,78 12,90 8,72 14,68 10,54 4,50" fill="#ffb300" stroke="#f57f17" stroke-width="3" stroke-linejoin="round"/><polygon points="${starPts(5, 16, 7, 50, 56)}" fill="#f57f17"/>`,
+  },
+  {
+    id: 'sweet-yellow',
+    label: 'Wrapped sweet',
+    svg: `<polygon points="4,30 28,44 28,56 4,70" fill="#fdd835"/><polygon points="96,30 72,44 72,56 96,70" fill="#fdd835"/><ellipse cx="50" cy="50" rx="28" ry="24" fill="#ffca28" stroke="#f57f17" stroke-width="3"/>`,
+  },
+  {
     id: 'sweet',
     label: 'Wrapped sweet',
     svg: `<polygon points="4,30 28,44 28,56 4,70" fill="#f06292"/><polygon points="96,30 72,44 72,56 96,70" fill="#f06292"/><ellipse cx="50" cy="50" rx="28" ry="24" fill="#ec407a" stroke="#ad1457" stroke-width="3"/><path d="M34 34 Q50 50 34 66 M50 27 Q66 50 50 73" fill="none" stroke="#fce4ec" stroke-width="5" stroke-linecap="round"/>`,

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { createMockAdapter, GAME_IDS, GamePreview, GAMES, InstantWinGame } from '@rafflelabs/iw-games';
 import type { GameConfigInput, GameId, Mode, Outcome, PrizeTier, TicketResult } from '@rafflelabs/iw-games';
 
-const TIERS: PrizeTier[] = [
+const BASE_TIERS: PrizeTier[] = [
   { id: 't1', name: '£1,000 Cash', valueLabel: '£1,000', rank: 1, valuePence: 100000 },
   { id: 't2', name: '£50 Site Credit', valueLabel: '£50', rank: 2, valuePence: 5000 },
   { id: 't3', name: '£5 Site Credit', valueLabel: '£5', rank: 3, valuePence: 500 },
@@ -30,10 +30,29 @@ type Settings = {
 };
 
 const q = new URLSearchParams(location.search);
+// ?tiers=N gives N prize tiers (t1..tN); ?long=1 gives them long names. For edge-case testing.
+const LONG = [
+  'Apple iPhone 17 Pro Max 1TB Desert Titanium',
+  'Two Weeks All-Inclusive In The Maldives',
+  '£100 Site Credit For Your Next Competition Entry',
+];
+const TIERS: PrizeTier[] = Array.from(
+  { length: Math.max(1, Math.min(20, Number(q.get('tiers') ?? 4))) },
+  (_, i) => {
+    const t = BASE_TIERS[i] ?? {
+      id: `t${i + 1}`,
+      name: `Prize ${i + 1}`,
+      valueLabel: `£${20 - i}`,
+      rank: i + 1,
+      valuePence: (20 - i) * 100,
+    };
+    return q.get('long') === '1' ? { ...t, name: LONG[i % LONG.length]!, valueLabel: undefined } : t;
+  },
+);
 const initial: Settings = {
   game: (GAME_IDS as readonly string[]).includes(q.get('game') ?? '') ? (q.get('game') as GameId) : 'scratch',
   skin: q.get('skin') ?? '',
-  color: '#' + (q.get('color') ?? '6d28d9').replace('#', ''),
+  color: '#' + (q.get('color') ?? '8CE05F').replace('#', ''),
   dark: q.get('dark') !== '0',
   tickets: Math.max(1, Math.min(50, Number(q.get('tickets') ?? 3))),
   force: q.get('force') ?? 'random',
@@ -155,6 +174,7 @@ function App() {
     if (s.reels === 5) p.set('reels', '5');
     if (s.customise) p.set('customise', '1');
     if (s.bare) p.set('bare', '1');
+    for (const k of ['tiers', 'long']) if (q.get(k)) p.set(k, q.get(k)!);
     history.replaceState(null, '', '?' + p.toString());
   }, [s]);
 

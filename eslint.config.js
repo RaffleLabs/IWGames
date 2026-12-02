@@ -12,13 +12,13 @@ export default tseslint.config(
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
-      // Rule 7 of the brief: nothing may touch the browser at import time. Game code reaches
-      // globals only inside effects and handlers; this keeps accidental top-level use out.
+      // Stops the classic slips of using the implicit window.event / name / length globals.
+      // (Server-render safety itself is proved by the tests that import and render in Node.)
       'no-restricted-globals': ['error', 'event', 'name', 'length'],
     },
   },
   {
-    files: ['scripts/**', '*.config.*', '**/*.config.*'],
-    languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
+    files: ['scripts/**', 'e2e/**', '*.config.*', '**/*.config.*'],
+    rules: { 'no-undef': 'off' },
   },
 );

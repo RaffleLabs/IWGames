@@ -11,8 +11,9 @@
     "format": "prettier --write .",
     "test": "pnpm --filter @rafflelabs/iw-games test",
     "size": "pnpm --filter @rafflelabs/iw-games build && node scripts/check-size.mjs",
-    "e2e": "playwright test",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm size && pnpm e2e"
+    "e2e": "playwright test --project=iphone --project=android --project=desktop",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm size && pnpm e2e && pnpm perf",
+    "perf": "playwright test --project=perf --workers=1"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",

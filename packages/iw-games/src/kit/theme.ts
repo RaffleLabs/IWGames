@@ -169,12 +169,12 @@ export function buildTheme(brandHex: string, mode: ColorMode = 'dark'): Theme {
   const tint = Math.min(brand.c, 0.16);
   const dark = mode === 'dark';
 
-  const base = oklchToHex(dark ? { l: 0.16, c: tint * 0.28, h } : { l: 0.972, c: tint * 0.1, h });
-  const surface = oklchToHex(dark ? { l: 0.225, c: tint * 0.34, h } : { l: 0.995, c: tint * 0.03, h });
-  const surface2 = oklchToHex(dark ? { l: 0.3, c: tint * 0.4, h } : { l: 0.925, c: tint * 0.16, h });
-  const highlight = oklchToHex({ l: clamp(brand.l, dark ? 0.56 : 0.46, dark ? 0.74 : 0.64), c: brand.c, h });
+  const base = oklchToHex(dark ? { l: 0.165, c: tint * 0.1, h } : { l: 0.972, c: tint * 0.1, h });
+  const surface = oklchToHex(dark ? { l: 0.235, c: tint * 0.12, h } : { l: 0.995, c: tint * 0.03, h });
+  const surface2 = oklchToHex(dark ? { l: 0.31, c: tint * 0.16, h } : { l: 0.925, c: tint * 0.16, h });
+  const highlight = oklchToHex({ l: clamp(brand.l, dark ? 0.56 : 0.46, dark ? 0.9 : 0.64), c: brand.c, h });
   const highlightDeep = oklchToHex({ l: clamp(brand.l, 0.5, 0.7) - 0.18, c: brand.c * 0.9, h });
-  const glow = oklchToHex({ l: dark ? 0.86 : 0.8, c: Math.max(brand.c, 0.02) * 0.9, h });
+  const glow = oklchToHex({ l: dark ? 0.92 : 0.8, c: Math.max(brand.c, 0.02) * 0.9, h });
   const gold = oklchToHex({ l: 0.84, c: 0.16, h: 88 });
   const bgs = [base, surface, surface2];
 
